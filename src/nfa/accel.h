@@ -43,6 +43,21 @@
 /// Minimum length of the scan buffer for us to attempt acceleration.
 #define ACCEL_MIN_LEN       16
 
+/** Next acceleration position, clamped before forming a buffer pointer. */
+static really_inline const u8 *accelNextOffset(const u8 *position,
+                                               const u8 *end,
+                                               const u8 *previous) {
+    const size_t penalty =
+        position < previous || (size_t)(position - previous) < BAD_ACCEL_DIST
+            ? BIG_ACCEL_PENALTY : SMALL_ACCEL_PENALTY;
+    const size_t remaining = end - position;
+    if (remaining <= ACCEL_MIN_LEN ||
+        penalty >= remaining - ACCEL_MIN_LEN) {
+        return end;
+    }
+    return position + penalty;
+}
+
 enum AccelType {
     ACCEL_NONE,
     ACCEL_VERM,

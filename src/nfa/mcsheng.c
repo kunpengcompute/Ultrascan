@@ -352,15 +352,7 @@ const u8 *run_mcsheng_accel(const struct mcsheng *m,
     const union AccelAux *aaux = (const void *)((const char *)m + accel_offset);
     const u8 *c2 = run_accel(aaux, c, c_end);
 
-    if (c2 < *min_accel_offset + BAD_ACCEL_DIST) {
-        *min_accel_offset = c2 + BIG_ACCEL_PENALTY;
-    } else {
-        *min_accel_offset = c2 + SMALL_ACCEL_PENALTY;
-    }
-
-    if (*min_accel_offset >= c_end - ACCEL_MIN_LEN) {
-        *min_accel_offset = c_end;
-    }
+    *min_accel_offset = accelNextOffset(c2, c_end, *min_accel_offset);
 
     DEBUG_PRINTF("advanced %zd, next accel chance in %zd/%zd\n",
                  c2 - c, *min_accel_offset - c2, c_end - c2);
@@ -1679,15 +1671,7 @@ const u8 *run_mcsheng_accel64(const struct mcsheng64 *m,
     const union AccelAux *aaux = (const void *)((const char *)m + accel_offset);
     const u8 *c2 = run_accel(aaux, c, c_end);
 
-    if (c2 < *min_accel_offset + BAD_ACCEL_DIST) {
-        *min_accel_offset = c2 + BIG_ACCEL_PENALTY;
-    } else {
-        *min_accel_offset = c2 + SMALL_ACCEL_PENALTY;
-    }
-
-    if (*min_accel_offset >= c_end - ACCEL_MIN_LEN) {
-        *min_accel_offset = c_end;
-    }
+    *min_accel_offset = accelNextOffset(c2, c_end, *min_accel_offset);
 
     DEBUG_PRINTF("advanced %zd, next accel chance in %zd/%zd\n",
                  c2 - c, *min_accel_offset - c2, c_end - c2);

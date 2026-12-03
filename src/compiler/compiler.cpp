@@ -644,7 +644,13 @@ static
 fat_hs_database_t *FatdbCreate(const char *x86_bytecode, size_t x86_len,
                            const char *arm_bytecode, size_t arm_len,
                            u64a platform, u64a arm_platform) {
-size_t db_len = sizeof(struct fat_hs_database) + x86_len + arm_len + 128;
+    const u32 x86_length = verify_u32(x86_len);
+    const u32 arm_length = verify_u32(arm_len);
+    size_t db_len;
+    if (fat_hs_calc_database_size(x86_length, arm_length, &db_len) !=
+        HS_SUCCESS) {
+        throw ResourceLimitError();
+    }
     DEBUG_PRINTF("fat db size %zu\n", db_len);
 
     struct fat_hs_database *db = (struct fat_hs_database *)hs_database_alloc(db_len);
@@ -657,8 +663,8 @@ size_t db_len = sizeof(struct fat_hs_database) + x86_len + arm_len + 128;
 
     db->magic = HS_DB_MAGIC;
     db->version = HS_DB_VERSION;
-    db->x86_length = x86_len;
-    db->arm_length = arm_len;
+    db->x86_length = x86_length;
+    db->arm_length = arm_length;
     db->platform = platform;
     db->arm_platform = arm_platform;
 
@@ -754,13 +760,14 @@ struct fat_hs_database *fat_build(NG &x86_ng, NG &arm_ng, unsigned int *length, 
     const platform_t p = target_to_platform(x86_ng.cc.target_info);
     const platform_t arm_p = target_to_platform(arm_ng.cc.target_info);
     
+    const u32 bytecode_length = verify_u32((u64a)x86_len + arm_len);
     struct fat_hs_database *db = FatdbCreate(x86_bytecode, x86_len, 
                                          arm_bytecode, arm_len, p, arm_p);
     if (!db) {
         throw CompileError("Could not allocate memory for bytecode.");
     }
 
-    *length = x86_len + arm_len;
+    *length = bytecode_length;
     return db;
 }
 

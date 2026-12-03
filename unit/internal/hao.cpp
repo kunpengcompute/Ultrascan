@@ -256,8 +256,18 @@ static std::vector<Match> runStreaming(const FDR *fdr,
     hs_scratch scratch = {};
     scratch.fdr_conf = nullptr;
 
+    // FDR requires 16 readable bytes before the end of the history buffer.
+    // Keep the logical history length unchanged when providing this padding.
+    u8 wrapped_history[16] = {};
+    const u8 *hbuf = history.data();
+    if (history.size() < sizeof(wrapped_history)) {
+        u8 *start = wrapped_history + sizeof(wrapped_history) - history.size();
+        std::copy(history.begin(), history.end(), start);
+        hbuf = start;
+    }
+
     hwlm_error_t rv =
-        fdrExecStreaming(fdr, history.data(), history.size(), data.data(),
+        fdrExecStreaming(fdr, hbuf, history.size(), data.data(),
                          data.size(), 0, collectCallback, &scratch, groups);
     EXPECT_EQ(HWLM_SUCCESS, rv);
 
