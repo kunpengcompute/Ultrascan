@@ -11,13 +11,13 @@ Ultrascan是一款高性能的正则表达式匹配库，它是以PCRE（Perl Co
 
 Ultrascan鲲鹏计算平台软件版本主要增加了以下功能：
 
-- 增加鲲鹏计算平台分支，且完全兼容ARMv8-A，同时确保x86平台使用不受影响。
+- 增加鲲鹏计算平台分支，且完全兼容Armv8-A，同时确保x86平台使用不受影响。
 - 通过使用NEON指令、内联汇编、数据对齐、指令对齐、内存数据预取、静态分支预测、代码结构优化等方法，实现在鲲鹏计算平台的性能提升。
 - 发布KHSEL（Kunpeng Hyperscan Enhanced Library，鲲鹏Hyperscan增强库）软件增强包，包括短规则旁路混合模型和假阳性阻断模型。
   - KHSEL优化了大规模规则集匹配算法FDR，小规模快速匹配算法Shufti，增强了
-    Ultrascan处理snort_literal，snort_pcre等数据集的scan性能，并且针对长规则校验的场景进行了优化。
-  - 提供短规则旁路混合模型，对包含短规则的规则集合能大幅提高匹配性能。
-  - 提供假阳性阻断模型，对包含坏字符串片段的规则集合能大幅提高匹配性能。
+    Ultrascan处理snort_literals、snort_pcres等数据集的scan性能，并且针对长规则校验的场景进行了优化。
+  - 提供短规则旁路混合模型，用于减少含短规则场景中的冗余匹配操作，实际收益取决于规则集和语料。
+  - 提供假阳性阻断模型，用于减少频繁假阳性引发的无效解释器调用。
     其中的“坏字符串”指少量含特殊片段的规则，其导致多模匹配算法报告的假阳性过多，触发大量的解释器调用和低效的长规则校验，而最终无一真实匹配。大量无谓的解释器调用成为热点，多模匹配失去了应有的预过滤能力。
 - 增加通用字节码功能，用户可以通过hsdump工具将规则集编译为通用字节码，该字节码支持在x86和鲲鹏计算平台运行。
 - 增加Hao多模匹配算法，支持基于SVE的DOT路径和基于SVE2 BitPerm的BEXT路径，并可在通用字节码中保留FDR回退。
@@ -29,8 +29,14 @@ Ultrascan鲲鹏计算平台软件版本主要增加了以下功能：
 
 ### 已验证环境
 
-Ultrascan当前适配鲲鹏920新型号处理器，操作系统为openEuler 22.03 LTS SP4/
-openEuler 24.03 LTS SP3。若您在使用过程中遇到问题，请先检查使用的环境是否在已验证的环境范围内。
+本版本的安装与编译配套环境如下，具体请参见《[版本说明书](./release_notes.md#与操作系统编译器和cpu配套说明)》。
+
+| 操作系统 | CPU类型 | 编译器 |
+| --- | --- | --- |
+| openEuler 22.03 LTS SP4 | 鲲鹏920新型号处理器 | GCC 10.3.1 |
+| openEuler 24.03 LTS SP3 | 鲲鹏920新型号处理器 | GCC 12.3.1 |
+
+内存和磁盘需求随规则集规模、语料、线程数和构建配置变化。源码空间与额外构建空间的准备方法见“配置工作目录”，本文不设与业务规模无关的统一内存下限。若您在使用过程中遇到问题，请先检查使用的环境是否在已验证的环境范围内。
 
 ### 软件要求
 
@@ -43,17 +49,24 @@ openEuler 24.03 LTS SP3。若您在使用过程中遇到问题，请先检查使
 |软件名称|版本|说明|获取方式|
 |--|--|--|--|
 |Git|系统软件源提供的版本|必选：获取Ultrascan源码。|使用Yum工具安装。|
+|基础工具|系统软件源提供的版本|必选：make用于构建，wget、tar用于下载和解压，pkg-config用于查询依赖；解压快速入门的ZIP样例还需unzip。|使用Yum工具安装make、wget、tar、pkgconfig、unzip。|
 |GCC|10.3及以上|必选。|-|
 |CMake|2.8.11及以上|必选。|-|
 |Ragel|6.9及以上|必选：编译依赖Ragel。|[Ragel 6.10源码包](http://www.colm.net/files/ragel/ragel-6.10.tar.gz)|
 |Boost|1.57及以上|必选：编译依赖Boost头文件。|[Boost 1.87.0源码包](https://archives.boost.io/release/1.87.0/source/boost_1_87_0.tar.gz)|
-|PCRE|8.41及以上|可选：Ultrascan tools正确性验证工具hscollider编译依赖PCRE 8.41及以上版本。|[PCRE 8.43源码包](https://sourceforge.net/projects/pcre/files/pcre/8.43/pcre-8.43.tar.gz)|
+|PCRE|8.41及以上|可选：构建正确性验证工具hscollider或Chimera时需要。|[PCRE 8.43源码包](https://sourceforge.net/projects/pcre/files/pcre/8.43/pcre-8.43.tar.gz)|
 |SQLite|SQLite 3|可选：Ultrascan tools测试工具hsbench和hspgo编译依赖SQLite 3。|使用Yum工具安装。|
 |Ultrascan|master|必选：待编译软件。|[Ultrascan源码master分支](https://gitcode.com/boostkit/Ultrascan/tree/master)|
 
 ## 镜像方式部署
 
 Ultrascan提供基于openEuler 22.03 LTS SP4（AArch64）的预构建容器镜像，镜像内已包含Ultrascan所需的全部编译和测试依赖，用户可以使用镜像快速搭建编译环境，无需手动安装依赖软件。获取镜像有以下两种方式：
+
+宿主机须已安装可用的Docker环境，能够运行AArch64镜像，并可访问镜像仓库。先执行以下命令，确认Docker客户端能够连接服务端；如当前用户无权限访问Docker服务，应先由管理员配置使用权限。
+
+```bash
+docker version
+```
 
 - 方式一：从华为云镜像仓库拉取预构建镜像（推荐）。
 - 方式二：从Dockerfile构建镜像。
@@ -113,10 +126,12 @@ Ultrascan提供基于openEuler 22.03 LTS SP4（AArch64）的预构建容器镜�
 
 ### 获取项目代码
 
-1. 安装Git。系统已安装Git时，可跳过此步骤。
+本节的系统软件包安装需要root或sudo权限；下载、编译及测试可使用对工作目录具有读写权限的普通用户。
+
+1. 安装Git和基础工具。系统已安装的工具可跳过。
 
     ```bash
-    yum install -y git
+    yum install -y git make wget tar pkgconfig unzip
     ```
 
 2. 从GitCode代码仓克隆Ultrascan源码到`/opt/Ultrascan`。
@@ -167,6 +182,8 @@ df -h /opt/Ultrascan
 
 正确配置Yum源，以便于后续能够正常安装所需依赖包和软件。
 
+挂载系统镜像、编辑`/etc/yum.repos.d`下的配置以及更新软件源缓存需要root或sudo权限。以下命令以root账户执行为例。
+
 1. 挂载系统镜像，本文以openEuler为例。
 
     ```bash
@@ -177,7 +194,7 @@ df -h /opt/Ultrascan
     >**YOUR\_OS.iso**表示读者当前环境操作系统的镜像文件。
 
 2. 配置Yum本地源。
-    1. 创建并打开“/etc/yum.repos.d/openEuler.repo“文件。
+    1. 创建并打开`/etc/yum.repos.d/openEuler.repo`文件。
 
         ```bash
         vim /etc/yum.repos.d/openEuler.repo
@@ -186,9 +203,9 @@ df -h /opt/Ultrascan
         >![说明](public_sys-resources/icon-note.gif) **说明：**
         >openEuler.repo文件需要自行创建，建议备份原有repo文件。
 
-    2. 按“i“键进入编辑模式，在openEuler.repo文件中添加如下内容：
+    2. 按`i`键进入编辑模式，在openEuler.repo文件中添加如下内容：
 
-        ```bash
+        ```ini
         [openEuler]
         name=openEuler
         baseurl=file:///mnt
@@ -196,7 +213,7 @@ df -h /opt/Ultrascan
         gpgcheck=0
         ```
 
-    3. 按“Esc“键，输入`:wq!`并按“Enter“键保存并退出编辑。
+    3. 按`Esc`键，输入`:wq!`并按`Enter`键保存并退出编辑。
 
 3. 使Yum源配置生效。
 
@@ -207,7 +224,7 @@ df -h /opt/Ultrascan
 
 ### 安装Ragel
 
-由于Ultrascan的编译依赖于Ragel，本文中编译环境采用Ragel 6.10版本。
+Ragel是状态机代码生成工具，Ultrascan构建时使用它生成解析器代码。本文中编译环境采用Ragel 6.10版本。
 
 1. 获取Ragel 6.10源码包。
 
@@ -234,6 +251,8 @@ df -h /opt/Ultrascan
 
 4. 编译并安装Ragel。
 
+    默认安装位置为系统目录，`make install`需使用root或sudo权限执行。
+
     ```bash
     ./configure
     make
@@ -250,10 +269,10 @@ df -h /opt/Ultrascan
 
 ### 配置Boost
 
-编译Ultrascan依赖于1.57及以上版本的Boost，本文编译环境采用的是Boost 1.87版本。提供两种配置Boost的方法，请根据实际情况选择。
+编译Ultrascan依赖于1.57及以上版本的Boost，本文编译环境采用的是Boost 1.87版本。编译所需的是Boost头文件，不要求编译全部Boost库。提供以下两种配置方法：
 
-- 第一种：下载软件包并建立软链接，使用该方法直接创建Boost软链接即可，不需要执行安装Boost命令。
-- 第二种：下载软件包并安装，将Boost软件包安装到服务器中，不需要每次下载源码软链接Boost头文件，该安装步骤不需要建立软链接。
+- 第一种：下载软件包并建立软链接（推荐用于单项目或无系统安装权限的环境）。创建Boost头文件软链接即可，不需要编译或安装Boost库。
+- 第二种：下载软件包并安装（适用于需要系统级共享Boost的环境）。将Boost软件包安装到服务器中，该方法需要系统目录写权限，不需要建立软链接。
 
 以下是两种配置方法的具体步骤：
 
@@ -335,9 +354,9 @@ df -h /opt/Ultrascan
     ldconfig
     ```
 
-### 下载PCRE
+### （可选）下载PCRE
 
-Ultrascan tools工具hscollider的编译依赖PCRE 8.41及以上版本，本文采用PCRE 8.43版本。
+构建正确性验证工具hscollider或Chimera时，需要PCRE 8.41及以上版本，本文采用PCRE 8.43版本。不需要这些组件时可跳过本节。使用本文镜像时，PCRE源码已预置，不必重复下载。
 
 1. 获取PCRE 8.43源码包。
 
@@ -381,15 +400,15 @@ Ultrascan tools工具hsbench和hspgo编译依赖SQLite 3，使用Yum命令安装
         ```
 
     - 如果执行失败，则需要按以下步骤操作。
-        1. 打开“/usr/lib64/pkgconfig/sqlite3.pc“文件。
+        1. 打开`/usr/lib64/pkgconfig/sqlite3.pc`文件。
 
             ```bash
             vim /usr/lib64/pkgconfig/sqlite3.pc
             ```
 
-        2. 按“i“键进入编辑模式，在“/usr/lib64/pkgconfig/sqlite3.pc“文件中添加如下内容。
+        2. 按`i`键进入编辑模式，在`/usr/lib64/pkgconfig/sqlite3.pc`文件中添加如下内容。
 
-            ```bash
+            ```pkgconfig
             # Package Information for pkg-config
 
             prefix=/usr
@@ -408,164 +427,163 @@ Ultrascan tools工具hsbench和hspgo编译依赖SQLite 3，使用Yum命令安装
             >![说明](public_sys-resources/icon-note.gif) **说明：**
             >其中libdir、includedir等以实际安装路径进行设置。
 
-        3. 按“Esc“键，输入`:wq!`并按“Enter“键保存并退出编辑。
+        3. 按`Esc`键，输入`:wq!`并按`Enter`键保存并退出编辑。
 
 ## 编译Ultrascan
 
-在Ultrascan源码目录下添加PCRE依赖库，最后进行源码静态库、动态库或Debug模式的编译。
+确认源码位于`/opt/Ultrascan`后，根据需要准备可选的PCRE依赖，再选择构建配置。
+编译支持Release、Debug、动态库和反馈优化等配置。以下方式按需选择；
+需要同时保留多种构建结果时，使用各自独立的构建目录，避免CMake缓存中的选项相互影响。
 
-1. 确认Ultrascan源码已放置在`/opt/Ultrascan`。
+### （可选）添加PCRE依赖库
 
-2. 添加PCRE依赖库。
+需要构建hscollider或Chimera时执行本节；否则可跳过。使用本文镜像时，入口脚本已将PCRE源码复制到`/workspace/pcre`，不必重复复制。
 
-    源码hscollider工具编译依赖于PCRE工具。
+1. 将解压后的pcre-8.43文件夹复制到Ultrascan源码目录并重命名为pcre。
 
-    1. 切换到pcre-8.43下载目录，将解压后的pcre-8.43文件夹拷贝到Ultrascan源码目录下并重命名为pcre文件夹。
+    ```bash
+    cp -rf /opt/Ultrascan/deps/pcre-8.43 \
+        /opt/Ultrascan/pcre
+    ```
 
-        ```bash
-        cp -rf /opt/Ultrascan/deps/pcre-8.43 \
-            /opt/Ultrascan/pcre
-        ```
+2. 打开`pcre/CMakeLists.txt`文件。
 
-    2. 打开“pcre/CMakeLists.txt“文件。
+    ```bash
+    vim /opt/Ultrascan/pcre/CMakeLists.txt
+    ```
 
-        ```bash
-        vim /opt/Ultrascan/pcre/CMakeLists.txt
-        ```
+3. 按`i`键进入编辑模式，在复制后的`pcre/CMakeLists.txt`文件中找到
+   `CMAKE_POLICY(SET CMP0026 OLD)`并将其注释掉，如下所示。
 
-    3. 按“i“键进入编辑模式，在拷贝后的“pcre/CMakeLists.txt“文件中找到
-       `CMAKE_POLICY(SET CMP0026 OLD)`并将其注释掉，如下所示。
+    ```cmake
+    CMAKE_MINIMUM_REQUIRED(VERSION 2.8.0)
+    #CMAKE_POLICY(SET CMP0026 OLD)
+    ```
 
-        ```bash
-        CMAKE_MINIMUM_REQUIRED(VERSION 2.8.0)
-        #CMAKE_POLICY(SET CMP0026 OLD)
-        ```
+    新版本CMake已移除`CMP0026`策略的`OLD`行为，因此需要将该命令注释掉；它不影响Ultrascan所需的PCRE功能。
 
-        新版本CMake已移除`CMP0026`策略的`OLD`行为，因此需要将该命令注释掉；它不影响Ultrascan所需的PCRE功能。
+4. 按`Esc`键，输入`:wq!`并按`Enter`键保存并退出编辑。
 
-    4. 按“Esc“键，输入`:wq!`并按“Enter“键保存并退出编辑。
+### 默认Release静态库
 
-3. 编译源码。
+```bash
+mkdir -p /opt/Ultrascan/build
+cd /opt/Ultrascan/build
+cmake ..
+make -j
+```
 
-    编译支持Release、Debug、动态库和反馈优化等配置。以下方式按需选择；
-    需要同时保留多种构建结果时，使用各自独立的构建目录，避免CMake缓存中的选项相互影响。
+默认Release配置不生成`hsdump`。如需按照《[快速入门](./quick_start.md)》
+生成通用字节码，请使用下面的Debug模式完成构建。
 
-    - 编译默认Release静态库。
+### （可选）Debug模式
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build
-        cd /opt/Ultrascan/build
-        cmake ..
-        make -j
-        ```
+在鲲鹏计算平台执行：
 
-        默认Release配置不生成`hsdump`。如需按照《[快速入门](./quick_start.md)》
-        生成通用字节码，请使用下面的Debug模式完成构建。
+```bash
+mkdir -p /opt/Ultrascan/build-debug
+cd /opt/Ultrascan/build-debug
+cmake .. -DCMAKE_BUILD_TYPE=DEBUG
+make -j
+```
 
-    - （可选）编译Debug模式。
+Debug模式会生成`/opt/Ultrascan/build-debug/bin/hsdump`。
 
-        在鲲鹏计算平台执行：
+在x86平台执行：
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build-debug
-        cd /opt/Ultrascan/build-debug
-        cmake .. -DCMAKE_BUILD_TYPE=DEBUG
-        make -j
-        ```
+本项目的CPU能力检测代码使用`__X86_64__`条件宏选择x86分支，因此下面的Debug命令显式添加该宏；它与编译器预定义的`__x86_64__`名称不同。
 
-        Debug模式会生成`/opt/Ultrascan/build-debug/bin/hsdump`。
+```bash
+mkdir -p /opt/Ultrascan/build-debug
+cd /opt/Ultrascan/build-debug
+cmake .. -DCMAKE_BUILD_TYPE=DEBUG \
+    -DCMAKE_C_FLAGS="-D__X86_64__" \
+    -DCMAKE_CXX_FLAGS="-D__X86_64__"
+make -j
+```
 
-        在x86平台执行：
+编译完成后，默认生成Ultrascan的静态库和测试程序：
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build-debug
-        cd /opt/Ultrascan/build-debug
-        cmake .. -DCMAKE_BUILD_TYPE=DEBUG \
-            -DCMAKE_C_FLAGS="-D__X86_64__" \
-            -DCMAKE_CXX_FLAGS="-D__X86_64__"
-        make -j
-        ```
+![编译完成生成的静态库和测试程序](figures/zh-cn_image_0000002550305603.png)
 
-        编译完成后，默认生成Ultrascan的静态库和测试程序：
+编译完成生成的测试程序：
 
-        ![编译完成生成的静态库和测试程序](figures/zh-cn_image_0000002550305603.png)
+![编译生成的测试程序](figures/1.png)
 
-        编译完成生成的测试程序：
+如果开启Debug模式，则产生的测试程序如下：
 
-        ![编译生成的测试程序](figures/1.png)
+![Debug模式生成的测试程序](figures/6.png)
 
-        如果开启debug模式，则产生的测试程序如下：
+生成的静态库：
 
-        ![Debug模式生成的测试程序](figures/6.png)
+![Ultrascan编译后生成的静态库文件回显，可见库文件名与大小信息](figures/2.png)
 
-        生成的静态库：
+### 动态库
 
-        ![Ultrascan编译后生成的静态库文件回显，可见库文件名与大小信息](figures/2.png)
+```bash
+mkdir -p /opt/Ultrascan/build-shared
+cd /opt/Ultrascan/build-shared
+cmake .. -DBUILD_SHARED_LIBS=ON
+make -j
+```
 
-    - 编译动态库。
+生成的动态库：
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build-shared
-        cd /opt/Ultrascan/build-shared
-        cmake .. -DBUILD_SHARED_LIBS=ON
-        make -j
-        ```
+![生成的动态库](figures/3.png)
 
-        生成的动态库：
+### （可选）正则匹配反馈优化技术
 
-        ![生成的动态库](figures/3.png)
+该技术当前仅支持AArch64且默认关闭。
 
-    - （可选）编译正则匹配反馈优化技术。该技术当前仅支持AArch64且默认关闭：
+```bash
+mkdir -p /opt/Ultrascan/build-feedback
+cd /opt/Ultrascan/build-feedback
+cmake .. -DHS_ENABLE_FP_FEEDBACK=ON
+make -j
+```
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build-feedback
-        cd /opt/Ultrascan/build-feedback
-        cmake .. -DHS_ENABLE_FP_FEEDBACK=ON
-        make -j
-        ```
+该选项可与`CMAKE_BUILD_TYPE`、`BUILD_SHARED_LIBS`等现有选项组合使用。使用时注意：
 
-        该选项可与`CMAKE_BUILD_TYPE`、`BUILD_SHARED_LIBS`等现有选项组合使用。使用时注意：
+- 在x86等非AArch64平台设置`HS_ENABLE_FP_FEEDBACK=ON`会在CMake配置阶段报错。
+- 不设置该选项时，库仍导出反馈相关公共符号，但功能调用返回`HS_ARCH_ERROR`。
+- `hspgo`依赖SQLite 3。已安装SQLite且反馈能力开启时，会生成
+  `/opt/Ultrascan/build-feedback/bin/hspgo`；缺少SQLite时库仍可构建，
+  但不会生成该工具。
+- 应用通过API集成时，请参考[正则匹配反馈优化技术API](./api_reference.md#正则匹配反馈优化技术api)。
 
-        - 在x86等非AArch64平台设置`HS_ENABLE_FP_FEEDBACK=ON`会在CMake配置阶段报错。
-        - 不设置该选项时，库仍导出反馈相关公共符号，但功能调用返回`HS_ARCH_ERROR`。
-        - `hspgo`依赖SQLite 3。已安装SQLite且反馈能力开启时，会生成
-          `/opt/Ultrascan/build-feedback/bin/hspgo`；缺少SQLite时库仍可构建，
-          但不会生成该工具。
-        - 应用通过API集成时，请参考[正则匹配反馈优化技术API](./api_reference.md#正则匹配反馈优化技术api)。
+### AArch64公共代码与Hao内核构建
 
-    - AArch64公共代码与Hao内核构建。
+当CMake目标处理器为`aarch64`或`AARCH64`时，公共代码固定使用
+`-march=armv8-a+crc`，要求部署机支持Armv8-A和CRC32扩展。
+`HS_ARM_MARCH`默认值为`PORTABLE`；旧缓存中的`AUTO`、`native`或显式架构值仍可被读取，但不再改变公共代码基线，CMake会输出提示。
 
-        当CMake目标处理器为`aarch64`或`AARCH64`时，公共代码固定使用
-        `-march=armv8-a+crc`，要求部署机支持Armv8-A和CRC32扩展。
-        `HS_ARM_MARCH`默认值为`PORTABLE`；旧缓存中的`AUTO`、`native`或显式架构值仍可被读取，但不再改变公共代码基线，CMake会输出提示。
+使用示例：
 
-        使用示例：
+```bash
+mkdir -p /opt/Ultrascan/build-portable
+cd /opt/Ultrascan/build-portable
+cmake .. -DHS_ARM_MARCH=PORTABLE
+make -j
+```
 
-        ```bash
-        mkdir -p /opt/Ultrascan/build-portable
-        cd /opt/Ultrascan/build-portable
-        cmake .. -DHS_ARM_MARCH=PORTABLE
-        make -j
-        ```
+Hao的可选内核根据编译器能力单独探测并编译，不要求构建主机本身具备相应CPU扩展，也无需将整个工程的`-march`提升为SVE/SVE2基线：
 
-        Hao的可选内核根据编译器能力单独探测并编译，不要求构建主机本身具备相应CPU扩展，也无需将整个工程的`-march`提升为SVE/SVE2基线：
+| 内核 | 工具链要求 | 运行条件 |
+| --- | --- | --- |
+| DOT | 能编译SVE intrinsic | CPU/操作系统支持SVE，当前向量长度至少256位。 |
+| BEXT | 能编译SVE2 BitPerm intrinsic，且SVE内核可构建 | CPU/操作系统支持SVE、SVE2和SVE2 BitPerm，当前向量长度至少256位。 |
 
-        | 内核 | 工具链要求 | 运行条件 |
-        | --- | --- | --- |
-        | DOT | 能编译SVE intrinsic | CPU/操作系统支持SVE，当前向量长度至少256位。 |
-        | BEXT | 能编译SVE2 BitPerm intrinsic，且SVE内核可构建 | CPU/操作系统支持SVE、SVE2和SVE2 BitPerm，当前向量长度至少256位。 |
-
-        - `HS_BUILD_HAVE_SVE`、`HS_BUILD_HAVE_SVEBITPERM`是工具链探测结果，
-          不代表运行机一定具备对应能力。运行时会检查CPU/操作系统能力和向量长度。
-        - 未构建可选内核或运行条件不足时，使用可用的其他路径；通用字节码的
-          Hao多变体布局保留FDR回退。其变体生成还受编译数据库时主机能力限制，
-          详见《[用户指南](./user_guide.md#通用字节码中的hao)》。
-        - Hao默认关闭，使用时在编译数据库前设置Grey参数`allowHao:1`。
-          该算法不依赖`HS_ENABLE_FP_FEEDBACK`选项。
-        - 交叉编译时，工具链文件应将`CMAKE_SYSTEM_PROCESSOR`设置为`aarch64`。
-        - 配置阶段的`AARCH64 single-ISA build mode/flags`显示公共代码基线；
-          `ARM toolchain can/cannot compile SVE code paths`和
-          `ARM toolchain can/cannot compile SVE2 BitPerm code paths`显示可选内核构建能力。公共代码的`sve=FALSE`不表示可选Hao内核无法构建。
+- `HS_BUILD_HAVE_SVE`、`HS_BUILD_HAVE_SVEBITPERM`是工具链探测结果，
+  不代表运行机一定具备对应能力。运行时会检查CPU/操作系统能力和向量长度。
+- 未构建可选内核或运行条件不足时，使用可用的其他路径；通用字节码的
+  Hao多变体布局保留FDR回退。其变体生成还受编译数据库时主机能力限制，
+  详见《[用户指南](./user_guide.md#通用字节码中的hao)》。
+- Hao默认关闭。在编译数据库前调用`hs_set_grey_overrides("allowHao:1;")`，或向`hsbench`、`hsdump`传入`-G "allowHao:1;"`，可设置进程级Grey编译参数。`allowHao:1`仅允许编译器选择Hao，`0`禁止选择；能否采用仍取决于规则集准入与平台能力。设置方法见《[用户指南](./user_guide.md#启用与适用范围)》。
+  该算法不依赖`HS_ENABLE_FP_FEEDBACK`选项。
+- 交叉编译时，工具链文件应将`CMAKE_SYSTEM_PROCESSOR`设置为`aarch64`。
+- 配置阶段的`AARCH64 single-ISA build mode/flags`显示公共代码基线；
+  `ARM toolchain can/cannot compile SVE code paths`和
+  `ARM toolchain can/cannot compile SVE2 BitPerm code paths`显示可选内核构建能力。公共代码的`sve=FALSE`不表示可选Hao内核无法构建。
 
 ## 修订记录
 

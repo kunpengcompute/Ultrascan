@@ -8,7 +8,7 @@
 - Grey配置API：进程级编译参数设置与复位接口。
 - 正则匹配反馈优化技术API：运行期采集、反馈生成及反馈编译接口。
 
-所有接口均可通过公共头文件`hs.h`引入。本文不重复介绍`hs_compile()`、`hs_scan()`等上游通用接口；使用这些接口时，应同时参考公共头文件中的注释和上游API文档。
+所有接口均可通过公共头文件`hs.h`引入。本文不重复介绍`hs_compile()`、`hs_scan()`等上游通用接口；使用这些接口时，应同时参考本仓库公共头文件中的注释和[Hyperscan开发者参考](https://intel.github.io/hyperscan/dev-reference/)。Ultrascan新增接口及与上游不同的行为以本仓库说明为准。
 
 >![说明](public_sys-resources/icon-note.gif) **说明：** “正则匹配反馈优化技术”是V5.8.0版本新增的反馈闭环能力，与历史已有的“假阳性阻断技术”是两个独立特性。本文不会以新名称替代历史特性的名称或说明。
 
@@ -19,6 +19,7 @@
 - 编译失败后，调用者应使用`hs_free_compile_error()`释放非空的编译错误对象。
 - 文中标记为opaque的对象只能通过对应API创建、传递和释放，调用者不得访问其内部布局。
 - 除非接口明确转移所有权，输入对象的所有权仍归调用者。
+- misc allocator用于分配序列化缓冲区、数据库信息字符串等辅助对象，database allocator用于分配数据库对象。它们分别通过`hs_set_misc_allocator()`和`hs_set_database_allocator()`设置，定义见`hs_common.h`。默认分配器使用系统`malloc()`和`free()`；使用自定义分配器时，应按对应对象的释放约定配对释放。
 
 ### 示例路径
 
@@ -42,6 +43,8 @@ typedef struct fat_hs_database fat_hs_database_t;
 单一路径选择限制，运行时按实际能力分派，详见
 [通用字节码中的Hao](./user_guide.md#通用字节码中的hao)。无需新增Hao专用公开API。
 
+DOT采用点积哈希，BEXT采用位提取哈希；FDR是既有的多模匹配算法引擎。上述Hao布局没有可执行的变体时，使用保留的FDR路径；变体缺失、运行库未构建对应内核或运行平台能力不足都可能触发回退。
+
 ### API清单
 
 | 分类 | API | 说明 |
@@ -59,7 +62,7 @@ typedef struct fat_hs_database fat_hs_database_t;
 | 查询 | fat_hs_serialized_database_size | 查询序列化数据反序列化后所需空间。 |
 | 查询 | fat_hs_database_info | 查询数据库版本和模式信息。 |
 
-### `fat_hs_compile`
+### fat_hs_compile
 
 编译一个正则表达式，生成同时包含x86和AArch64字节码的通用数据库。
 
@@ -72,7 +75,7 @@ hs_error_t HS_CDECL fat_hs_compile(
 
 | 参数 | 说明 |
 | --- | --- |
-| expression | 以NUL结尾的正则表达式，不能为空。表达式中不包含分隔符和内嵌标志。 |
+| expression | 以 `'\0'` 结尾的正则表达式字符串，不能为空。表达式中不包含分隔符和内嵌标志。 |
 | flags | 作用于该表达式的HS_FLAG_*标志。多个标志可按位或。 |
 | mode | 数据库模式。必须选择HS_MODE_BLOCK、HS_MODE_STREAM或HS_MODE_VECTORED之一，并可组合适用的模式标志。 |
 | platform | 可选目标平台信息；为NULL时按当前主机平台生成数据库。 |
@@ -87,7 +90,7 @@ hs_error_t HS_CDECL fat_hs_compile(
 | HS_COMPILER_ERROR | db、error或表达式参数不合法，模式或平台参数不合法，或表达式解析、编译失败。 |
 | HS_ARCH_ERROR | 库以FAT_RUNTIME构建且运行平台不支持SSSE3。 |
 
-### `fat_hs_compile_multi`
+### fat_hs_compile_multi
 
 编译多个正则表达式，生成通用数据库。
 
@@ -101,7 +104,7 @@ hs_error_t HS_CDECL fat_hs_compile_multi(
 
 | 参数 | 说明 |
 | --- | --- |
-| expressions | 以NUL结尾的正则表达式数组，不能为空。数组包含elements个元素。 |
+| expressions | 正则表达式字符串指针数组，不能为空。每个字符串以 `'\0'` 结尾，数组元素数量由elements指定。 |
 | flags | 每个表达式对应的HS_FLAG_*标志数组；可为NULL，表示全部标志为0。 |
 | ids | 每个表达式对应的ID数组；可为NULL，表示使用默认ID。 |
 | elements | 表达式数量，必须大于0。 |
@@ -118,7 +121,7 @@ hs_error_t HS_CDECL fat_hs_compile_multi(
 | HS_COMPILER_ERROR | db、error、表达式数组或elements参数不合法，模式或平台参数不合法，或任一表达式解析、编译失败。 |
 | HS_ARCH_ERROR | 库以FAT_RUNTIME构建且运行平台不支持SSSE3。 |
 
-### `fat_hs_compile_ext_multi`
+### fat_hs_compile_ext_multi
 
 使用扩展参数编译多个正则表达式，生成通用数据库。
 
@@ -133,7 +136,7 @@ hs_error_t HS_CDECL fat_hs_compile_ext_multi(
 
 | 参数 | 说明 |
 | --- | --- |
-| expressions | 以NUL结尾的正则表达式数组，不能为空。数组包含elements个元素。 |
+| expressions | 正则表达式字符串指针数组，不能为空。每个字符串以 `'\0'` 结尾，数组元素数量由elements指定。 |
 | flags | 每个表达式对应的HS_FLAG_*标志数组；可为NULL，表示全部标志为0。 |
 | ids | 每个表达式对应的ID数组；可为NULL，表示使用默认ID。 |
 | ext | 每个表达式对应的hs_expr_ext_t指针数组；可为NULL，单个数组元素也可为NULL。调用期间由调用者保持有效。 |
@@ -151,7 +154,7 @@ hs_error_t HS_CDECL fat_hs_compile_ext_multi(
 | HS_COMPILER_ERROR | db、error、表达式数组、扩展参数、elements、模式或平台参数不合法，或任一表达式解析、编译失败。 |
 | HS_ARCH_ERROR | 库以FAT_RUNTIME构建且运行平台不支持SSSE3。 |
 
-### `fat_hs_compile_lit`
+### fat_hs_compile_lit
 
 编译一个纯字面量表达式，生成通用数据库。该接口不按正则语法解释字节内容。
 
@@ -180,7 +183,7 @@ hs_error_t HS_CDECL fat_hs_compile_lit(
 | HS_COMPILER_ERROR | db、error、字面量、长度、模式或平台参数不合法，或编译失败。 |
 | HS_ARCH_ERROR | 库以FAT_RUNTIME构建且运行平台不支持SSSE3。 |
 
-### `fat_hs_compile_lit_multi`
+### fat_hs_compile_lit_multi
 
 编译多个纯字面量表达式，生成通用数据库。
 
@@ -212,7 +215,7 @@ hs_error_t HS_CDECL fat_hs_compile_lit_multi(
 | HS_COMPILER_ERROR | db、error、字面量数组、长度数组、elements、模式或平台参数不合法，或任一字面量编译失败。 |
 | HS_ARCH_ERROR | 库以FAT_RUNTIME构建且运行平台不支持SSSE3。 |
 
-### `fat_hs_free_database`
+### fat_hs_free_database
 
 释放由通用字节码编译或分配式反序列化接口返回的数据库。
 
@@ -231,7 +234,7 @@ hs_error_t HS_CDECL fat_hs_free_database(fat_hs_database_t *db);
 | HS_SUCCESS | 数据库已释放，或db为NULL。 |
 | HS_INVALID | db非空但不是有效的通用数据库对象。 |
 
-### `fat_hs_serialize_database`
+### fat_hs_serialize_database
 
 将内存中的通用数据库序列化为连续字节流。
 
@@ -257,7 +260,7 @@ hs_error_t HS_CDECL fat_hs_serialize_database(
 | HS_NOMEM | misc allocator未能分配输出缓冲区。 |
 | HS_BAD_ALLOC | misc allocator返回的缓冲区未满足对齐要求。 |
 
-### `fat_hs_deserialize_database`
+### fat_hs_deserialize_database
 
 分配内存并从序列化字节流重构通用数据库。
 
@@ -282,7 +285,7 @@ hs_error_t HS_CDECL fat_hs_deserialize_database(
 | HS_NOMEM | database allocator未能分配数据库内存。 |
 | HS_BAD_ALLOC | database allocator返回的内存未满足对齐要求。 |
 
-### `fat_hs_deserialize_database_at`
+### fat_hs_deserialize_database_at
 
 在调用者提供的内存中从序列化字节流重构通用数据库。
 
@@ -306,7 +309,7 @@ hs_error_t HS_CDECL fat_hs_deserialize_database_at(
 | HS_BAD_ALIGN | db未按8字节对齐。 |
 | HS_DB_VERSION_ERROR | 字节流中的数据库版本与当前库不匹配。 |
 
-### `fat_hs_database_size`
+### fat_hs_database_size
 
 查询内存中通用数据库占用的空间大小。
 
@@ -328,7 +331,7 @@ hs_error_t HS_CDECL fat_hs_database_size(
 | HS_INVALID | db或size为空，或数据库魔数无效。 |
 | HS_DB_VERSION_ERROR | 数据库版本与当前库不匹配。 |
 
-### `fat_hs_serialized_database_size`
+### fat_hs_serialized_database_size
 
 查询序列化通用数据库反序列化所需的内存空间。
 
@@ -351,7 +354,7 @@ hs_error_t HS_CDECL fat_hs_serialized_database_size(
 | HS_INVALID | 字节流为空、长度或格式无效，或size为空。 |
 | HS_DB_VERSION_ERROR | 字节流中的数据库版本与当前库不匹配。 |
 
-### `fat_hs_database_info`
+### fat_hs_database_info
 
 查询通用数据库的版本和模式信息。
 
@@ -363,7 +366,7 @@ hs_error_t HS_CDECL fat_hs_database_info(
 | 参数 | 说明 |
 | --- | --- |
 | db | 待查询的通用数据库，必须有效且按要求对齐。 |
-| info | 非空输出参数。成功时返回由misc allocator分配的NUL结尾信息字符串；默认分配器下可使用free()释放，配置自定义misc allocator时应使用相应释放函数。失败时置为NULL。 |
+| info | 非空输出参数。成功时返回由misc allocator分配的、以 `'\0'` 结尾的信息字符串；默认分配器下可使用free()释放，配置自定义misc allocator时应使用相应释放函数。失败时置为NULL。 |
 
 返回值：
 
@@ -376,7 +379,7 @@ hs_error_t HS_CDECL fat_hs_database_info(
 
 ### 通用字节码最小用例
 
-下面的示例编译一个通用数据库并将其序列化。实际跨平台部署时，可以直接使用`hsdump -U`生成文件，并由支持通用字节码的工具加载。
+下面的示例编译一个通用数据库并将其序列化。实际跨平台部署时，可以使用`hsdump -U`生成文件，在目标机器上通过`hsbench -U FILE`加载并扫描，完整命令见《[快速入门](./quick_start.md#hsbench通用字节码性能测试)》。
 
 ```c
 #include <stdio.h>
@@ -451,7 +454,7 @@ Grey是编译器内部优化参数集合。公开API允许应用在进程内显�
 取代旧的`config.txt`隐式读取方式。Ultrascan不再搜索或读取`config.txt`；
 如需覆盖默认值，必须在编译API之前主动调用本章接口。
 
-### `hs_set_grey_overrides`
+### hs_set_grey_overrides
 
 设置进程级Grey覆盖字符串。设置成功后，后续构造Grey配置的编译调用都会读取这份配置，直到再次设置或复位。
 
@@ -472,19 +475,18 @@ hs_error_t HS_CDECL hs_set_grey_overrides(const char *overrides);
 
 使用约束：
 
-- key必须是`applyGreyOverrides()`白名单中的布尔或数值字段。常用示例包括`allowLily`、
+- key必须是`applyGreyOverrides()`允许列表中的布尔或数值字段。常用示例包括`allowLily`、
   `allowNeoFdr`、`allowHao`、`haoHashMode`、`haoKeyBits`、`haoSelectorMode`、
-  `haoDebug`、`haoDebugAuto`、`limitPatternCount`和`limitPatternLength`；并非`Grey`结构中的所有字段都可公开覆盖。
-- value按无符号整数解析。布尔开关建议只使用`0`或`1`，不要传入负数。
+  `haoDebug`、`haoDebugAuto`、`limitPatternCount`和`limitPatternLength`；并非`Grey`结构中的所有字段都可公开覆盖。完整的允许覆盖字段及当前默认值以`src/grey.cpp`中的`applyGreyOverrides()`和`Grey`构造函数为准；其中`limitPatternCount`默认值为`8000000`，`limitPatternLength`默认值为`16000`字节。
+- value按`unsigned int`可表示范围内的无符号整数解析，不要传入负数。布尔字段会将非零值转换为真，建议只使用`0`或`1`。词法上可以解析的数值不一定属于对应算法的有效调优范围，应同时遵守具体参数的取值说明。
 - 解析不会自动去除key中的空白字符；建议始终使用紧凑格式。
 - 配置存储由互斥锁保护，但配置是进程级共享状态。为保证同一批编译结果可复现，应在启动阶段设置，并避免与编译调用并发修改。
 - 每次成功调用都会整体替换上一份覆盖字符串，不会自动与上一次设置合并。
 - Hao参数的默认值、适用路径及硬件限制见《[用户指南](./user_guide.md#grey参数)》。
   这些参数允许编译器选择Hao，不保证每个内部matcher都采用Hao。
-- 编入`HAO_ENABLE_RUNTIME_STATS=1`的构建还会在首次Hao扫描时读取`haoDebug`
-  的值为`4`的bit，以决定是否启用进程级运行统计。因此该诊断配置应保留至首次扫描，具体见《[开发指南](./developer_guide.md#诊断与验证)》。
+- 编入`HAO_ENABLE_RUNTIME_STATS=1`的构建还会在首次Hao扫描时检测`haoDebug & 4`是否非零，以决定是否启用进程级运行统计；该位可与`1`、`2`按位组合。因此该诊断配置应保留至首次扫描，具体见《[开发指南](./developer_guide.md#诊断与验证)》。
 
-### `hs_reset_grey_overrides`
+### hs_reset_grey_overrides
 
 清除进程级Grey覆盖，使后续编译恢复使用代码中的硬编码默认值。
 
@@ -589,6 +591,8 @@ Grey compile succeeded
 正则匹配反馈优化技术建立反馈闭环：先编译baseline数据库，然后进行运行期采样，
 再生成feedback，最后使用feedback编译新数据库。运行期collector统计多模fragment
 触发与最终上报之间的关系，feedback筛选高浪费fragment，编译器在保证匹配语义不变的前提下避开相应的低效候选路径。
+
+fragment是编译器提取的内部匹配片段，通常为字面量，可带大小写不敏感、mask/cmp等约束，用于触发后续规则校验。一次fragment触发不等于一次最终规则匹配。本章将满足筛选条件并入选feedback的高浪费片段称为“坏fragment”，并不表示对应规则的语法或匹配结果有误。
 
 ### 构建与可用范围
 
@@ -720,20 +724,20 @@ typedef struct hs_fp_feedback_dump_callbacks {
 | table | HS_FP_TABLE_*值，也是反馈编译精确身份的一部分。 |
 | engine | HS_FP_ENGINE_*值，仅用于分类和观察。 |
 | flags | HS_FP_FRAGMENT_FLAG_*位图。 |
-| bytes/length | fragment二进制内容及长度，不保证以NUL结尾。 |
+| bytes/length | fragment二进制内容及长度，不保证以 `'\0'` 结尾。 |
 | mask/cmp/mask_length | 可选mask/cmp约束；无约束时长度为0，指针可为NULL。 |
 | trigger_count | 前端fragment触发次数。 |
 | true_trigger_count | 触发后直接产生至少一次最终上报的次数；一次触发产生多个上报仍只计一次。 |
 | false_positive_count | 未直接产生最终上报的触发次数。 |
 
-`hs_fp_feedback_dump_summary_t`汇总本次采样窗口内可映射到metadata且实际触发过的
-known fragment：`fragment_count`为明细数，`bad_fragment_count`为入选feedback
-的数量，其余三个字段分别汇总trigger、true-trigger和false-positive计数。
+`hs_fp_feedback_dump_summary_t`汇总collector自创建或最近一次reset以来累计采集的计数；合并得到的collector汇总各输入collector的累计计数。这里的metadata是数据库编译时写入的片段描述，known fragment指可映射到这些描述且实际触发过的片段，不代表数据库中的全部规则。
+
+`fragment_count`为这些片段的明细数，`bad_fragment_count`为入选feedback的数量，其余三个字段分别汇总trigger、true-trigger和false-positive计数。
 
 `selected != 0`表示该fragment已进入本次feedback。回调参数及`bytes`、`mask`、
 `cmp`指针只在回调期间有效；如需持久化，必须在回调中复制。
 
-### `hs_fp_collector_create`
+### hs_fp_collector_create
 
 为指定baseline数据库创建运行期反馈collector。collector借用数据库，数据库必须在
 collector释放前保持有效；同一collector不支持多线程并发写。
@@ -758,7 +762,7 @@ hs_error_t HS_CDECL hs_fp_collector_create(
 | HS_NOMEM | 功能已启用时，分配collector或计数器失败。 |
 | HS_ARCH_ERROR | 功能未启用且collector有效时，将*collector置为NULL并返回该值。 |
 
-### `hs_fp_collector_reset`
+### hs_fp_collector_reset
 
 清空collector的累计计数，但保留其与baseline数据库的绑定。
 
@@ -778,7 +782,7 @@ hs_error_t HS_CDECL hs_fp_collector_reset(hs_fp_collector_t *collector);
 | HS_INVALID | 功能已启用且collector == NULL。 |
 | HS_ARCH_ERROR | 功能未启用时，不校验collector，直接返回该值。 |
 
-### `hs_fp_collector_merge`
+### hs_fp_collector_merge
 
 将同一数据库创建的多个collector合并为新collector。输入collector不会被释放或复位。
 
@@ -804,7 +808,7 @@ hs_error_t HS_CDECL hs_fp_collector_merge(
 | HS_NOMEM | 功能已启用时，分配新collector或计数器失败。 |
 | HS_ARCH_ERROR | 功能未启用且collector有效时，将*collector置为NULL并返回该值。 |
 
-### `hs_fp_collector_free`
+### hs_fp_collector_free
 
 释放collector。`NULL`安全。
 
@@ -822,7 +826,7 @@ hs_error_t HS_CDECL hs_fp_collector_free(hs_fp_collector_t *collector);
 | --- | --- |
 | HS_SUCCESS | 无论特性是否启用、collector是否为NULL，均返回成功。 |
 
-### `hs_fp_collector_to_feedback`
+### hs_fp_collector_to_feedback
 
 从collector生成用于反馈编译的feedback对象。调用会提交pending计数，但不会复位
 collector；转换期间不得并发写入同一collector。无fragment入选时，成功返回的
@@ -849,7 +853,7 @@ hs_error_t HS_CDECL hs_fp_collector_to_feedback(
 | HS_NOMEM | 功能已启用时，分配统计报告或feedback失败。 |
 | HS_ARCH_ERROR | 功能未启用且feedback有效时，将*feedback置为NULL并返回该值。 |
 
-### `hs_fp_collector_to_feedback_with_dump`
+### hs_fp_collector_to_feedback_with_dump
 
 从collector生成feedback，并可同步输出汇总和fragment dump信息。回调只提供观察结果，不参与筛选，也不转移对象所有权。
 
@@ -877,7 +881,7 @@ hs_error_t HS_CDECL hs_fp_collector_to_feedback_with_dump(
 | HS_NOMEM | 功能已启用时，分配统计报告或feedback失败。 |
 | HS_ARCH_ERROR | 功能未启用且feedback有效时，将*feedback置为NULL并返回该值。 |
 
-### `hs_fp_feedback_free`
+### hs_fp_feedback_free
 
 释放feedback对象。`NULL`安全。
 
@@ -895,7 +899,7 @@ hs_error_t HS_CDECL hs_fp_feedback_free(hs_fp_feedback_t *feedback);
 | --- | --- |
 | HS_SUCCESS | 无论特性是否启用、feedback是否为NULL，均返回成功。 |
 
-### `hs_compile_multi_with_feedback`
+### hs_compile_multi_with_feedback
 
 使用feedback编译多个正则表达式。当前没有single、literal或fat数据库的反馈编译变体。
 
@@ -909,7 +913,7 @@ hs_error_t HS_CDECL hs_compile_multi_with_feedback(
 
 | 参数 | 说明 |
 | --- | --- |
-| expressions | 以NUL结尾的正则表达式数组。 |
+| expressions | 正则表达式字符串指针数组，每个字符串以 `'\0'` 结尾；数组元素数量由elements指定。 |
 | flags | 每个表达式对应的HS_FLAG_*标志数组；可为NULL，表示全部标志为0。 |
 | ids | 每个表达式对应的ID数组；可为NULL，表示使用默认ID。 |
 | elements | 表达式数量，必须大于0。 |
@@ -928,7 +932,7 @@ hs_error_t HS_CDECL hs_compile_multi_with_feedback(
 | HS_NOMEM | 功能已启用时，创建或复制反馈编译上下文失败。 |
 | HS_ARCH_ERROR | 功能未启用时，即使feedback == NULL也返回该值；db置为NULL，error非空时返回错误详情。 |
 
-### `hs_compile_ext_multi_with_feedback`
+### hs_compile_ext_multi_with_feedback
 
 使用feedback和扩展参数编译多个正则表达式。
 
@@ -943,7 +947,7 @@ hs_error_t HS_CDECL hs_compile_ext_multi_with_feedback(
 
 | 参数 | 说明 |
 | --- | --- |
-| expressions | 以NUL结尾的正则表达式数组。 |
+| expressions | 正则表达式字符串指针数组，每个字符串以 `'\0'` 结尾；数组元素数量由elements指定。 |
 | flags | 每个表达式对应的HS_FLAG_*标志数组；可为NULL，表示全部标志为0。 |
 | ids | 每个表达式对应的ID数组；可为NULL，表示使用默认ID。 |
 | ext | 每个表达式对应的hs_expr_ext_t指针数组；可为NULL，单个数组元素也可为NULL。调用期间由调用者保持有效。 |
@@ -963,7 +967,7 @@ hs_error_t HS_CDECL hs_compile_ext_multi_with_feedback(
 | HS_NOMEM | 功能已启用时，创建或复制反馈编译上下文失败。 |
 | HS_ARCH_ERROR | 功能未启用时，即使feedback == NULL也返回该值；db置为NULL，error非空时返回错误详情。 |
 
-### `hs_scan_with_collector`
+### hs_scan_with_collector
 
 执行块模式扫描，同时向collector记录运行期触发信息。匹配语义和回调行为与`hs_scan()`一致。
 
@@ -999,7 +1003,7 @@ hs_error_t HS_CDECL hs_scan_with_collector(
 | HS_UNKNOWN_ERROR | 功能已启用时，扫描期间发生内部匹配错误。 |
 | HS_ARCH_ERROR | 功能未启用时，直接返回该值，不执行扫描。 |
 
-### `hs_scan_vector_with_collector`
+### hs_scan_vector_with_collector
 
 执行vectored模式扫描，同时向collector记录运行期触发信息。匹配语义和回调行为与`hs_scan_vector()`一致。
 
@@ -1036,7 +1040,7 @@ hs_error_t HS_CDECL hs_scan_vector_with_collector(
 | HS_UNKNOWN_ERROR | 功能已启用时，扫描期间发生内部匹配错误。 |
 | HS_ARCH_ERROR | 功能未启用时，直接返回该值，不执行扫描。 |
 
-### `hs_scan_stream_with_collector`
+### hs_scan_stream_with_collector
 
 执行streaming模式扫描，同时向collector记录运行期触发信息。匹配语义和回调行为与
 `hs_scan_stream()`一致；stream close和reset阶段产生的EOD工作不会计入collector。
@@ -1051,14 +1055,14 @@ hs_error_t HS_CDECL hs_scan_stream_with_collector(
 
 | 参数 | 说明 |
 | --- | --- |
-| id | 已打开的stream对象；其数据库/Rose实例必须与collector绑定的对象相同。 |
+| id | 已打开的stream对象；必须来自collector创建时所绑定数据库的同一RoseEngine字节码实例。内容相同的另一份数据库不能替代。 |
 | data | 待扫描数据，不能为空。 |
 | length | data的字节长度。 |
 | flags | 扫描标志，当前保留供将来使用。 |
 | scratch | 与stream兼容的每线程scratch空间。 |
 | onEvent | 可选匹配回调；为NULL时不输出匹配。 |
 | context | 原样传递给onEvent的用户上下文。 |
-| collector | 与stream绑定同一Rose实例的有效collector。 |
+| collector | 与stream使用同一RoseEngine字节码实例的有效collector。 |
 
 返回值：
 

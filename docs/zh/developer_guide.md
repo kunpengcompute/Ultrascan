@@ -2,7 +2,7 @@
 
 本文面向Ultrascan内部实现的开发与维护人员，介绍KHSEL内部函数的功能、参数与返回值，以及Hao算法的编译流程、数据布局、运行期路径选择和诊断方法。
 
-Ultrascan新增公开API的函数定义、参数、返回值、生命周期和最小用例统一收录在《[API参考](./api_reference.md)》中。开发指南不重复维护这些公开接口的逐项定义，以公共头文件和API参考为准。
+Ultrascan新增公开API的函数定义、参数、返回值、生命周期和最小用例统一收录在《[API参考](./api_reference.md)》中。开发指南不重复维护这些公开接口的逐项定义，以本仓库公共头文件`hs.h`及其引入的编译、运行期头文件和API参考为准。
 
 ## KHSEL内部函数说明
 
@@ -10,6 +10,8 @@ Ultrascan新增公开API的函数定义、参数、返回值、生命周期和�
 >KHSEL中的函数（`KHSEL_xxx`）是Ultrascan内部接口，应用程序无需显式调用。
 
 KHSEL已优化函数如下：
+
+Lily是短规则旁路实现，包含单字节及2~4字节规则匹配。LilyForTeddy是其2~4字节实现，复用Teddy的掩码构造逻辑；通用Teddy引擎并不限于这一字节范围。
 
 | 名称 | 说明 |
 | --- | --- |
@@ -20,7 +22,7 @@ KHSEL已优化函数如下：
 
 KHSEL源码已集成在Ultrascan仓库的`src/kunpeng-enhanced`目录中，不需要单独安装KHSEL软件包。
 
-### `KHSEL_BuildLily`
+### KHSEL_BuildLily
 
 函数功能：基于规则集内的单字节短规则进行规则编译，输出编译后的mask。
 
@@ -36,12 +38,14 @@ std::vector<u8> KHSEL_BuildLily(
 | --- | --- | --- |
 | lily | 单字节短规则集合。 | 输入 |
 | reportVec | 单字节短规则对应的report ID。 | 输出 |
-| ekeyVec | 单字节短规则对应的ekey。 | 输出 |
+| ekeyVec | 按规则槽保存对应的ekey（exhaustion key），用于抑制已耗尽规则再次上报。 | 输出 |
 | flagsQuiet | 单字节短规则中quiet模式的位掩码，每位对应一条规则。 | 输出 |
 
-返回规则编译后的mask。
+调用前，`lily`应仅包含已筛选的单字节规则，数量不超过8条；`reportVec`和`ekeyVec`的元素数量应至少覆盖输入规则数量。该内部函数不检查这些前置条件。
 
-### `KHSEL_LilyRunExec`
+正常返回32字节mask。内存分配失败时由C++异常传播，不返回错误码。
+
+### KHSEL_LilyRunExec
 
 函数功能：基于编译输出的单字节规则mask，对运行期输入数据进行匹配。
 
@@ -52,8 +56,10 @@ hs_error_t KHSEL_LilyRunExec(const struct RoseEngine *rose,
 
 | 参数 | 描述 | 输入/输出 |
 | --- | --- | --- |
-| rose | 保存编译期输出结果的RoseEngine对象，必须非空。 | 输入 |
+| rose | 保存编译产物、供运行期匹配调度使用的RoseEngine对象，必须非空。 | 输入 |
 | scratch | 本次扫描使用的临时内存空间，必须非空。 | 输入 |
+
+`RoseEngine`是内部引擎对象，定义见`src/rose/rose_internal.h`。
 
 返回值说明：
 
@@ -62,7 +68,7 @@ hs_error_t KHSEL_LilyRunExec(const struct RoseEngine *rose,
 | 0（KHSEL_MATCHING_SUCCESS） | 匹配正常完成。 |
 | 1（KHSEL_MATCHING_TERMINATED） | 匹配被提前终止（例如用户回调函数请求停止匹配）。 |
 
-### `KHSEL_BuildLilyForTeddy`
+### KHSEL_BuildLilyForTeddy
 
 函数功能：基于规则集内的2~4字节短规则进行规则编译，输出编译后的lilyTeddy字节码。
 
@@ -79,17 +85,19 @@ ue2::bytecode_ptr<lilyTeddy> KHSEL_BuildLilyForTeddy(
 
 | 参数 | 描述 | 输入/输出 |
 | --- | --- | --- |
-| lilyForTeddy | 2~4字节规则集合。 | 输入 |
-| lilyForTeddyPQ | 按规则长度排序的优先队列。 | 输入 |
+| lilyForTeddy | 保存选中2~4字节规则的集合；调用会插入选中的规则。 | 输入/输出 |
+| lilyForTeddyPQ | 按规则长度排序的候选队列；调用会弹出至多8条规则。 | 输入/输出 |
 | reportVec | 规则对应的report ID。 | 输出 |
-| ekeyVec | 规则对应的ekey。 | 输出 |
+| ekeyVec | 按规则槽保存对应的ekey，用于抑制已耗尽规则再次上报。 | 输出 |
 | lenVec | 规则对应的长度。 | 输出 |
 
-返回规则编译后的lilyTeddy字节码。
+调用前，候选队列应包含合规的2~4字节规则且不能为空；`reportVec`、`ekeyVec`和`lenVec`均需预先分配至少8个元素。调用会消费候选队列中的至多8条规则，并将选中规则插入`lilyForTeddy`。
 
-### `KHSEL_LilyForTeddyRunExec`
+正常返回持有编译后lilyTeddy字节码的`bytecode_ptr`。分配失败时抛出`std::bad_alloc`，该内部函数不将非法输入转换为NULL或错误码。
 
-函数功能：基于编译输出的mask，对运行期输入数据进行匹配。
+### KHSEL_LilyForTeddyRunExec
+
+函数功能：使用编译期生成的lilyTeddy字节码（含掩码及报告等元数据），对运行期输入数据进行匹配。
 
 ```c
 hs_error_t KHSEL_LilyForTeddyRunExec(const struct RoseEngine *rose,
@@ -112,6 +120,8 @@ hs_error_t KHSEL_LilyForTeddyRunExec(const struct RoseEngine *rose,
 
 Hao位于`src/fdr/`，用于匹配编译器提取的字符串片段（字面量）。内部匹配引擎负责扫描这些片段，再由后续Rose解释器完成规则匹配。
 
+FDR是既有的多模匹配算法引擎，也是Hao不可用时的回退路径。
+
 启用方式、选型阈值和平台要求，请参见《[用户指南](./user_guide.md#hao多模匹配算法)》。以下函数均为内部接口，由引擎调用；应用继续使用原有公开API。
 
 ### 编译与表布局
@@ -119,7 +129,7 @@ Hao位于`src/fdr/`，用于匹配编译器提取的字符串片段（字面量�
 | 阶段 | 主要入口 | 作用 |
 | --- | --- | --- |
 | 选型 | fdrBuildProtoInternal | 普通选型先尝试Teddy，再判断Hao候选。 |
-| 检查 | analyzeHAOFeasibility | 检查目标能力、规则覆盖和表容量。 |
+| 检查 | analyzeHAOFeasibility | 检查目标能力、全部字面量及其掩码约束的支持情况和表容量。 |
 | 准入 | tryBuildHaoProto | DOT候选至少4000条；碰撞桶比例不超过5%。 |
 | 序列化 | buildHAOBlob / buildHAOVariants | 输出单路径或多变体字节码。 |
 
@@ -148,6 +158,8 @@ Hao位于`src/fdr/`，用于匹配编译器提取的字符串片段（字面量�
 | 普通hs_compile系列接口、hsbench -e | 按haoHashMode选择单个DOT或BEXT布局。 |
 | 公开fat_hs_*编译接口、hsdump | 保留FDR回退，附加主机支持的DOT/BEXT变体。 |
 
+普通编译时，`haoHashMode`的`0`表示自动选择，`1`指定BEXT，`2`指定DOT；这些取值不绕过准入检查。参数定义见《[用户指南](./user_guide.md#grey参数)》。
+
 通用字节码仅包含编译主机支持且成功构建的Hao变体；x86部分不启用Hao。FDR回退表保存在父对象中，`HAOVariants`记录变体偏移及回退引擎编号。
 
 运行期要求数据库含对应变体、库已构建对应内核，且CPU/操作系统支持所需指令。满足条件时按下表顺序选择：
@@ -164,7 +176,7 @@ DOT/BEXT分别由`hao_dot.c`、`hao_bext.c`实例化共享的`hao_engine.c`，�
 
 编译期函数位于`ue2`命名空间，声明见`src/fdr/hao_compile.h`；运行期函数声明见`src/fdr/hao_runtime.h`。
 
-#### `analyzeHAOFeasibility`
+#### analyzeHAOFeasibility
 
 函数功能：检查Hao构建可行性，并可输出编译中间结果。
 
@@ -189,7 +201,7 @@ bool analyzeHAOFeasibility(
 
 返回`true`表示可构建，`false`表示不可构建；DOT额外规模门槛和5%碰撞桶准入由调用方`tryBuildHaoProto()`另行检查。
 
-#### `buildHAOBlob`
+#### buildHAOBlob
 
 函数功能：将单个DOT或BEXT编译结果序列化。
 
@@ -203,7 +215,7 @@ bytecode_ptr<u8> buildHAOBlob(const HAOCompileArtifacts &artifacts);
 
 返回持有字节码所有权的`bytecode_ptr<u8>`；输入不合法时返回空指针。
 
-#### `buildHAOVariants`
+#### buildHAOVariants
 
 函数功能：封装可用的DOT/BEXT布局和FDR回退引擎编号。
 
@@ -222,7 +234,7 @@ bytecode_ptr<u8> buildHAOVariants(
 
 返回`HAOVariants`字节码。至少一个变体必须有效；参数不合法或子布局构建失败时返回空指针。FDR表不复制到变体字节码中。
 
-#### `haoSelectPath`
+#### haoSelectPath
 
 函数功能：选择执行路径，不执行扫描。
 
@@ -240,7 +252,7 @@ u32 haoSelectPath(const struct HAOVariants *variants,
 
 返回`HAO_PATH_BEXT`、`HAO_PATH_DOT`或`HAO_PATH_FDR`。`variants`为空或`vl`小于32时返回`HAO_PATH_FDR`。
 
-#### `HaoEngineExec`与`HaoVariantsExec`
+#### HaoEngineExec与HaoVariantsExec
 
 函数功能：分别执行单路径布局和多变体布局；Hao条件不足时调用FDR回退。
 
@@ -262,7 +274,7 @@ hwlm_error_t HaoVariantsExec(const struct FDR *fdr,
 
 有效输入下返回底层扫描状态，`HWLM_SUCCESS`表示扫描完成，`HWLM_TERMINATED`表示终止。输入或布局无效时，`HaoVariantsExec()`返回`HWLM_TERMINATED`，`HaoEngineExec()`保留返回`HWLM_SUCCESS`的既有行为；损坏数据库应在加载时通过`haoValidateDatabase()`拒绝。
 
-#### `HaoDotExec`与`HaoBextExec`
+#### HaoDotExec与HaoBextExec
 
 函数功能：分别执行DOT和BEXT扫描内核。
 
@@ -282,7 +294,7 @@ hwlm_error_t HaoBextExec(const struct HAORuntimeHeader *hdr,
 | a | 本次扫描参数。 | 输入 |
 | control | 启用的规则分组位掩码。 | 输入 |
 
-返回`HWLM_SUCCESS`或`HWLM_TERMINATED`等内部扫描状态。调用前必须完成指令能力和向量长度检查；两个入口分别受`HS_BUILD_HAVE_SVE`和`HS_BUILD_HAVE_SVEBITPERM`构建宏控制。
+返回`HWLM_SUCCESS`（0，扫描完成）或`HWLM_TERMINATED`（1，扫描终止）。调用前必须完成指令能力和向量长度检查；两个入口分别受`HS_BUILD_HAVE_SVE`和`HS_BUILD_HAVE_SVEBITPERM`构建宏控制。
 
 ### 诊断与验证
 
@@ -290,10 +302,10 @@ hwlm_error_t HaoBextExec(const struct HAORuntimeHeader *hdr,
 | --- | --- | --- |
 | haoDebug:1 | 输出选型及碰撞桶准入结果。 | 编译数据库时设置。 |
 | haoDebug:2 | 输出覆盖、桶分布和L2复用统计。 | 编译数据库时设置。 |
-| haoDebugAuto | 输出BEXT自动搜索候选。 | 需要DUMP_SUPPORT。 |
+| haoDebugAuto | 0关闭；1~22输出BEXT自动搜索候选，大于22忽略。 | 需要DUMP_SUPPORT。 |
 | haoDebug:4 | 输出扫描、L1/L2命中和热点统计。 | 需要HAO_ENABLE_RUNTIME_STATS=1。 |
 
-`haoDebugAuto:16`可将默认18~22位搜索扩展为16~22位。支持`DUMP_SUPPORT`且启用`Grey::DUMP_HAO`时，`hsdump`输出`hao_compile_stats_<matcher>.txt`和`hao_l2map_<matcher>.txt`；多变体文件名带规范化的DOT/BEXT标记。
+`haoDebugAuto`取1~17时会向下扩展默认18~22位搜索的下界，例如`haoDebugAuto:16`搜索16~22位；只输出候选而不扩展范围时可使用18。显式设置`haoKeyBits`会覆盖搜索键宽，详见《[用户指南](./user_guide.md#grey参数)》。支持`DUMP_SUPPORT`且启用`Grey::DUMP_HAO`时，`hsdump`输出`hao_compile_stats_<matcher>.txt`和`hao_l2map_<matcher>.txt`；多变体文件名带规范化的DOT/BEXT标记。
 
 `HAO_ENABLE_RUNTIME_STATS`默认是`0`，不是独立CMake选项。诊断构建命令如下：
 
@@ -306,9 +318,24 @@ cmake .. -DCMAKE_BUILD_TYPE=DEBUG \
 make -j
 ```
 
-运行时传入`-G "allowHao:1;haoDebug:4;"`。英文半角双引号用于防止Shell拆分分号。该开关在首次Hao扫描时读取，须保留到首次扫描；进程退出时向stderr输出统计。统计采用进程级计数与表，建议单线程诊断；正式吞吐测试应关闭统计。
+在支持SVE且当前向量长度至少为256位的AArch64机器上，可用以下命令诊断DOT路径。规则集和语料沿用《[快速入门](./quick_start.md#hao算法验证与调优)》准备的样例：
 
-完成AArch64构建后，执行`./bin/unit-internal --gtest_filter='HAO*.*'`验证相关功能。业务规则集的单路径与部署文件验证方法，请参见《[快速入门](./quick_start.md#hao算法验证与调优)》中的“Hao算法验证与调优”章节。
+```bash
+/opt/Ultrascan/build-hao-stats/bin/hsbench \
+    -e /opt/Ultrascan/hsbench-samples/pcre/teakettle_2500 \
+    -c /opt/Ultrascan/hsbench-samples/corpora/gutenberg.db -N -n 10 \
+    -G "allowHao:1;haoHashMode:2;haoDebug:5;"
+```
+
+`haoDebug:5`组合选型诊断位1与运行统计位4，先确认该规则集通过准入并采用Hao，再查看统计。英文半角双引号用于防止Shell拆分分号。运行统计位在首次Hao扫描时读取，须保留到首次扫描；进程退出时向stderr输出统计。统计采用进程级计数与表，建议单线程诊断；正式吞吐测试应关闭统计。
+
+完成上述构建后，在具备所需SVE能力的AArch64机器上执行：
+
+```bash
+/opt/Ultrascan/build-hao-stats/bin/unit-internal --gtest_filter='HAO*.*'
+```
+
+应检查测试输出中的跳过提示；无对应指令能力而跳过的用例不能视为已覆盖。业务规则集的单路径与部署文件验证方法，请参见《[快速入门](./quick_start.md#hao算法验证与调优)》中的“Hao算法验证与调优”章节。
 
 ## 修订记录
 

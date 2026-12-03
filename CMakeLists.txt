@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 2.8.11)
-project (hyperscan C CXX)
+project (ultrascan C CXX)
 
 set (HS_MAJOR_VERSION 5)
 set (HS_MINOR_VERSION 9)
@@ -1957,7 +1957,7 @@ if (TARGET hsbench AND NOT BUILD_STATIC_LIBS)
     endif()
 endif()
 
-option(BUILD_EXAMPLES "Build Hyperscan example code (default TRUE)" TRUE)
+option(BUILD_EXAMPLES "Build Ultrascan example code (default TRUE)" TRUE)
 if(NOT WIN32 AND BUILD_EXAMPLES)
     add_subdirectory(examples)
     foreach (HS_EXAMPLE_TARGET
