@@ -47,6 +47,22 @@
 
 namespace ue2 {
 
+/** Add and align a Rose bytecode size before narrowing to its u32 format. */
+inline u32 checkedRoseEngineSize(size_t size, size_t increment = 0,
+                                size_t alignment = 1) {
+    const size_t limit = UINT32_MAX;
+    if (!alignment || size > limit || increment > limit - size) {
+        throw ResourceLimitError();
+    }
+    size += increment;
+    const size_t remainder = size % alignment;
+    const size_t padding = remainder ? alignment - remainder : 0;
+    if (padding > limit - size) {
+        throw ResourceLimitError();
+    }
+    return (u32)(size + padding);
+}
+
 class RoseEngineBlob;
 
 struct lookaround_info : noncopyable {
@@ -77,18 +93,15 @@ public:
     }
 
     u32 add(const void *a, const size_t len, const size_t align) {
-        pad(align);
-
-        size_t rv = base_offset + blob.size();
-        assert(rv >= base_offset);
-        DEBUG_PRINTF("write %zu bytes at offset %zu\n", len, rv);
-
-        assert(ISALIGNED_N(blob.size(), align));
-
-        blob.resize(blob.size() + len);
-        memcpy(&blob.back() - len + 1, a, len);
-
-        return verify_u32(rv);
+        assert(ISALIGNED_N(base_offset, align));
+        const u32 offset = checkedRoseEngineSize(base_offset, blob.size(), align);
+        const u32 end = checkedRoseEngineSize(offset, len);
+        DEBUG_PRINTF("write %zu bytes at offset %u\n", len, offset);
+        blob.resize((size_t)end - base_offset);
+        if (len) {
+            memcpy(blob.data() + offset - base_offset, a, len);
+        }
+        return offset;
     }
 
     template<typename T>
@@ -154,17 +167,6 @@ public:
     lookaround_info lookaround_cache;
 
 private:
-    void pad(size_t align) {
-        assert(ISALIGNED_N(base_offset, align));
-        size_t s = blob.size();
-
-        if (ISALIGNED_N(s, align)) {
-            return;
-        }
-
-        blob.resize(s + align - s % align);
-    }
-
     /** \brief Cache of previously-written sparse iterators. */
     ue2_unordered_map<std::vector<mmbit_sparse_iter>, u32> cached_iters;
 

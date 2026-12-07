@@ -3963,17 +3963,19 @@ bytecode_ptr<RoseEngine> RoseBuildImpl::arm_buildFinalEngine(u32 minWidth) {
 
     u32 currOffset; /* relative to base of RoseEngine */
     if (!bc.engine_blob.empty()) {
-        currOffset = bc.engine_blob.base_offset + bc.engine_blob.size();
+        currOffset = checkedRoseEngineSize(bc.engine_blob.base_offset,
+                                           bc.engine_blob.size());
     } else {
         currOffset = sizeof(RoseEngine);
     }
 
-    currOffset = ROUNDUP_CL(currOffset);
+    currOffset = checkedRoseEngineSize(currOffset, 0, 64);
     DEBUG_PRINTF("currOffset %u\n", currOffset);
 
-    currOffset = ROUNDUP_N(currOffset, alignof(scatter_unit_u64a));
+    currOffset = checkedRoseEngineSize(currOffset, 0,
+                                       alignof(scatter_unit_u64a));
     u32 state_scatter_aux_offset = currOffset;
-    currOffset += aux_size(state_scatter);
+    currOffset = checkedRoseEngineSize(currOffset, aux_size(state_scatter));
 
     proto.historyRequired = verify_u32(historyRequired);
     proto.ekeyCount = rm.numEkeys();
@@ -4271,17 +4273,19 @@ bytecode_ptr<x86_RoseEngine> RoseBuildImpl::x86_buildFinalEngine(u32 minWidth) {
 
     u32 currOffset; /* relative to base of RoseEngine */
     if (!bc.engine_blob.empty()) {
-        currOffset = bc.engine_blob.base_offset + bc.engine_blob.size();
+        currOffset = checkedRoseEngineSize(bc.engine_blob.base_offset,
+                                           bc.engine_blob.size());
     } else {
         currOffset = sizeof(RoseEngine);
     }
 
-    currOffset = ROUNDUP_CL(currOffset);
+    currOffset = checkedRoseEngineSize(currOffset, 0, 64);
     DEBUG_PRINTF("currOffset %u\n", currOffset);
 
-    currOffset = ROUNDUP_N(currOffset, alignof(scatter_unit_u64a));
+    currOffset = checkedRoseEngineSize(currOffset, 0,
+                                       alignof(scatter_unit_u64a));
     u32 state_scatter_aux_offset = currOffset;
-    currOffset += aux_size(state_scatter);
+    currOffset = checkedRoseEngineSize(currOffset, aux_size(state_scatter));
 
     proto.historyRequired = verify_u32(historyRequired);
     proto.ekeyCount = rm.numEkeys();

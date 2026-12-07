@@ -14,7 +14,7 @@ hsdump是Ultrascan提供的调试工具，用于转储模式编译过程中的�
 
 1. 准备规则文件。在`/opt/Ultrascan/build-debug/patterns.txt`中写入正则表达式，格式如下：
 
-    ```output
+    ```text
     1:/hatstand.*teakettle/s
     2:/(hatstand|teakettle)/iH
     ```
@@ -28,12 +28,12 @@ hsdump是Ultrascan提供的调试工具，用于转储模式编译过程中的�
 
     参数说明：
 
-    - `-e PATH`：指定规则文件路径。
+    - `-e PATH`：本例必选，指定规则文件路径；也支持规则目录。
     - `-o PATH`：指定输出目录（默认为当前目录）。
     - `-U, --dump_db`：转储最终数据库（通用字节码格式）。
     - `-N, --block`：使用块模式编译（默认为流模式）。
     - `-X, --no_intermediate`：不转储中间数据。
-    - `-G OVERRIDES`：在本次进程中设置Grey编译参数，例如`-G "allowLily:1;"`。
+    - `-G OVERRIDES`：设置本进程的Grey覆盖字符串。Grey是编译优化参数集合，例如`-G "allowLily:1;"`；配置格式见[Grey配置API](./api_reference.md#grey配置api)，Hao参数见[用户指南](./user_guide.md#grey参数)。
 
 3. 查看输出结果。
 
@@ -75,12 +75,14 @@ hsbench是Ultrascan提供的Benchmark性能测试工具，可用于观察指定�
 
     参数说明：
 
-    - `-e PATH`：指定规则文件路径。
-    - `-U FILE`：加载`hsdump -U`生成的序列化数据库文件；与`hsdump`中不带文件参数的`-U`含义不同。
-    - `-c, --corpus`：指定测试数据库路径。
+    - `-e PATH`：从规则编译的示例必选，指定规则文件路径。
+    - `-U FILE`：加载已有数据库时必选，指定`hsdump -U`生成的序列化数据库文件；与`hsdump`中不带文件参数的`-U`含义不同。
+    - `-c, --corpus`：必选，指定SQLite测试语料库路径。
     - `-N, --block`：使用块模式编译（默认为流模式）。
     - `-n, --num_iterations`：指定测试迭代次数（默认为20）。
     - `-G OVERRIDES`：编译规则时设置Grey参数；加载已生成的数据库时应保证其编译配置符合预期。
+
+    本节两种用法二选一。`-e`与`-U`不能同时指定，否则工具报错`Cannot specify both -e and -U.`，不会按优先级选择其中一个。
 
     运行结果（使用规则集）：
 
@@ -98,6 +100,8 @@ hsbench是Ultrascan提供的Benchmark性能测试工具，可用于观察指定�
     - 由于db是通过序列化结果直接加载，所以无需编译，因此Compile time和Peak heap usage为0。
 
 ## Hao算法验证与调优
+
+Hao是AArch64平台的多模匹配算法引擎，通过准入后用于前端过滤和候选校验，详见[Hao多模匹配算法](./user_guide.md#hao多模匹配算法)。
 
 在AArch64平台完成构建，并准备好上文的hsbench规则集和SQLite语料库。Hao默认关闭；
 下面以块模式对比同一规则集和语料。
@@ -121,17 +125,20 @@ hsbench是Ultrascan提供的Benchmark性能测试工具，可用于观察指定�
     `REJECT_LEN`或`REJECT_SMALL`决策，以及`[HAO][Admission]`的DOT规模和5%碰撞桶准入结果；
     `REJECT_DOT_SCALE`表示DOT候选不足4000条内部literal，继续其他引擎选型；显式设置`haoHashMode:2`也执行这一检查。
     `haoDebug:2`输出已生成Hao的编译统计。
+    `haoDebug`为位掩码，`3=1|2`，因此示例中的`haoDebug:3`同时输出选型信息和编译统计。
     规模筛选通过后仍需通过完整可行性检查，不能仅凭`allowHao:1`或接受决策判断已经采用Hao。具体筛选条件见《[用户指南](./user_guide.md#启用与适用范围)》。
 
 2. 按需比较DOT与BEXT单一路径。
 
+    DOT使用点积计算哈希键，BEXT按选定位提取哈希键；FDR是既有的字面量匹配引擎，用于回退。下面仍使用teakettle_2500规则集和gutenberg.db语料，对比时先核对编译日志中的实际路径。
+
     ```bash
     ./bin/hsbench \
-        -e ../hsbench-samples/pcre/snort_literals \
+        -e ../hsbench-samples/pcre/teakettle_2500 \
         -c ../hsbench-samples/corpora/gutenberg.db -N -n 20 \
         -G "allowHao:1;haoHashMode:2;haoDebug:3;"
     ./bin/hsbench \
-        -e ../hsbench-samples/pcre/snort_literals \
+        -e ../hsbench-samples/pcre/teakettle_2500 \
         -c ../hsbench-samples/corpora/gutenberg.db -N -n 20 \
         -G "allowHao:1;haoHashMode:1;haoDebug:3;"
     ```
@@ -192,15 +199,17 @@ cd /opt/Ultrascan/build-feedback
 
 主要参数：
 
+fragment是编译器提取、用于前端匹配的内部片段。一次trigger指前端片段命中并触发后续检查的事件，不等于一次最终规则匹配；false-positive trigger指未直接产生最终规则上报的触发。工具把满足筛选阈值并入选反馈的片段称为“坏fragment”，并不表示规则语义错误。
+
 | 参数 | 说明 |
 | --- | --- |
-| -e PATH | 规则文件或目录。 |
-| -c FILE | hsbench SQLite语料库。 |
+| -e PATH | 必选，规则文件或目录。 |
+| -c FILE | 必选，hsbench SQLite语料库。 |
 | -N/-V | 分别选择块模式（block）/向量模式（vectored）；不指定时使用流模式（streaming）。 |
 | -b N | baseline普通扫描轮数，默认20（与hsbench -n 默认值一致）。 |
 | -n N | 切换到反馈编译数据库后的测量轮数，默认20（与hsbench -n 默认值一致）。 |
-| -m N | 最小trigger数，默认1000。 |
-| -p N | 最小false-positive trigger数，默认1000。 |
+| -m N | 最小trigger数，接受非负64位整数，默认1000；0不限制该阈值，负数或溢出报错。 |
+| -p N | 最小false-positive trigger数，接受非负64位整数，默认1000；0不限制该阈值，负数或溢出报错。 |
 | -q RATIO | 最小false-positive比例，范围0~1，默认0.99。 |
 | -s RATIO | 最小全局浪费占比，范围0~1，默认0.05。 |
 | -k N | 最多保留的坏fragment数；默认不限制。 |
@@ -237,7 +246,7 @@ Grey overrides:             allowLily:1;allowNeoFdr:0
 
 Baseline database:
 Signatures:                 /opt/Ultrascan/hsbench-samples/pcre/teakettle_2500
-Ultrascan info:             Version: 5.8.0 Mode: BLOCK
+Ultrascan info:             Version: 5.9.0 Mode: BLOCK
 Expression count:           2,500
 Bytecode size:              3,256,880 bytes
 Database CRC:               0x5f920441
@@ -255,7 +264,7 @@ Max throughput (per core):  3,130.23 Mbit/sec
 
 Feedback database:
 Signatures:                 /opt/Ultrascan/hsbench-samples/pcre/teakettle_2500
-Ultrascan info:             Version: 5.8.0 Mode: BLOCK
+Ultrascan info:             Version: 5.9.0 Mode: BLOCK
 Expression count:           2,500
 Bytecode size:              3,269,424 bytes
 Database CRC:               0xca27a5d9

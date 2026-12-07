@@ -40,6 +40,8 @@ extern "C" {
 #include "hs_version.h"
 #include "ue2common.h"
 #include "util/arch.h"
+#include <stddef.h>
+#include <stdint.h>
 
 /*
  * a header to enclose the actual fat bytecode - useful for keeping info about
@@ -61,6 +63,24 @@ struct fat_hs_database {
     u32 padding[16];
     char bytes[];
 };
+
+/* Two cacheline alignment allowances, shared by compile and load paths. */
+#define FAT_DB_ALIGNMENT_PADDING 128U
+
+static really_inline hs_error_t
+fat_hs_calc_database_size(u32 x86_length, u32 arm_length, size_t *size) {
+    const u64a required = (u64a)sizeof(struct fat_hs_database) + x86_length +
+                          arm_length + FAT_DB_ALIGNMENT_PADDING;
+    /* Both slice starts are stored in u32 fields. The second slice starts
+     * after the first plus at most one cacheline of alignment padding. */
+    const u64a max_arm_offset =
+        (u64a)offsetof(struct fat_hs_database, bytes) + x86_length + 63U;
+    if (required > SIZE_MAX || max_arm_offset > UINT32_MAX) {
+        return HS_INVALID;
+    }
+    *size = (size_t)required;
+    return HS_SUCCESS;
+}
 
 static really_inline const void *
 fat_hs_get_bytecode(const struct fat_hs_database *db) {

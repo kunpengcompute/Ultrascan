@@ -51,6 +51,7 @@ set(unit_hyperscan_SOURCES
     hyperscan/bad_patterns.cpp
     hyperscan/bad_patterns.txt
     hyperscan/behaviour.cpp
+    hyperscan/boundary_checks.cpp
     hyperscan/expr_info.cpp
     hyperscan/extparam.cpp
     hyperscan/grey_overrides.cpp
@@ -89,6 +90,7 @@ set(unit_internal_SOURCES
     ${gtest_SOURCES}
     internal/bitfield.cpp
     internal/bitutils.cpp
+    internal/boundary_checks.cpp
     internal/charreach.cpp
     internal/compare.cpp
     internal/database.cpp

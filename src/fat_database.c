@@ -76,8 +76,12 @@ hs_error_t HS_CDECL fat_hs_serialize_database(const fat_hs_database_t *db,
         return ret;
     }
 
-    size_t total_length = (size_t)db->x86_length + (size_t)db->arm_length;
-    size_t length = sizeof(struct fat_hs_database) + total_length;
+    size_t db_length;
+    ret = fat_hs_calc_database_size(db->x86_length, db->arm_length, &db_length);
+    if (ret != HS_SUCCESS) {
+        return ret;
+    }
+    size_t length = db_length - FAT_DB_ALIGNMENT_PADDING;
 
     char *out = hs_misc_alloc(length);
     ret = hs_check_alloc(out);
@@ -176,12 +180,18 @@ static hs_error_t fat_db_decode_header(const char **bytes, const size_t length,
     // x86_bytecode 和 arm_bytecode 在反序列化时会重新计算，这里不读取
     buf += 2;
 
-    // 序列化数据长度 = header字段 + x86_length + arm_length
-    size_t expected_length =
-        header_fields_size + header->x86_length + header->arm_length;
-    if (length < expected_length) {
-        DEBUG_PRINTF("bad length %zu, expecting %zu\n", length,
-                     expected_length);
+    // Check each slice against the remaining input without adding u32 lengths.
+    size_t remaining = length - header_fields_size;
+    if (header->x86_length > remaining) {
+        return HS_INVALID;
+    }
+    remaining -= header->x86_length;
+    if (header->arm_length > remaining) {
+        return HS_INVALID;
+    }
+    size_t db_length;
+    if (fat_hs_calc_database_size(header->x86_length, header->arm_length,
+                                  &db_length) != HS_SUCCESS) {
         return HS_INVALID;
     }
 
@@ -267,8 +277,12 @@ hs_error_t HS_CDECL fat_hs_deserialize_database_at(const char *bytes,
         return ret;
     }
 
-    size_t dblength = sizeof(struct fat_hs_database) + header.x86_length +
-                      header.arm_length + 128;
+    size_t dblength;
+    ret = fat_hs_calc_database_size(header.x86_length, header.arm_length,
+                                    &dblength);
+    if (ret != HS_SUCCESS) {
+        return ret;
+    }
     memset(db, 0, dblength);
 
     memcpy(db, &header, sizeof(header));
@@ -305,8 +319,12 @@ hs_error_t HS_CDECL fat_hs_deserialize_database(const char *bytes,
         return ret;
     }
 
-    size_t dblength = sizeof(struct fat_hs_database) + header.x86_length +
-                      header.arm_length + 128;
+    size_t dblength;
+    ret = fat_hs_calc_database_size(header.x86_length, header.arm_length,
+                                    &dblength);
+    if (ret != HS_SUCCESS) {
+        return ret;
+    }
     struct fat_hs_database *tempdb = hs_database_alloc(dblength);
     ret = hs_check_alloc(tempdb);
     if (ret != HS_SUCCESS) {
@@ -343,9 +361,7 @@ hs_error_t HS_CDECL fat_hs_database_size(const fat_hs_database_t *db,
         return ret;
     }
 
-    *size =
-        sizeof(struct fat_hs_database) + db->x86_length + db->arm_length + 128;
-    return HS_SUCCESS;
+    return fat_hs_calc_database_size(db->x86_length, db->arm_length, size);
 }
 
 HS_PUBLIC_API
@@ -362,9 +378,8 @@ hs_error_t HS_CDECL fat_hs_serialized_database_size(const char *bytes,
         return HS_INVALID;
     }
 
-    *size = sizeof(struct fat_hs_database) + header.x86_length +
-            header.arm_length + 128;
-    return HS_SUCCESS;
+    return fat_hs_calc_database_size(header.x86_length, header.arm_length,
+                                      size);
 }
 
 hs_error_t fat_dbIsValid(const struct fat_hs_database *db) {

@@ -259,6 +259,19 @@ static unsigned getSomPrecision(unsigned mode) {
 }
 
 namespace ue2 {
+static bool validate_expression_pointers(const char *const *expressions,
+                                         unsigned elements,
+                                         hs_compile_error_t **comp_error) {
+    for (unsigned i = 0; i < elements; i++) {
+        if (!expressions[i]) {
+            *comp_error = generateCompileError(
+                "Invalid parameter: expression is NULL", i);
+            return false;
+        }
+    }
+    return true;
+}
+
 static hs_error_t validate_fat_compile_args(fat_hs_database_t **db,
                                             hs_compile_error_t **comp_error,
                                             const char *const *expressions,
@@ -300,6 +313,10 @@ static hs_error_t validate_fat_compile_args(fat_hs_database_t **db,
         return HS_COMPILER_ERROR;
     }
 
+    if (!validate_expression_pointers(expressions, elements, comp_error)) {
+        *db = nullptr;
+        return HS_COMPILER_ERROR;
+    }
     return HS_SUCCESS;
 }
 
@@ -565,6 +582,11 @@ hs_error_t fat_hs_compile_lit_multi_int(
     if (err != HS_SUCCESS) {
         return err;
     }
+    if (!lens) {
+        *db = nullptr;
+        *comp_error = generateCompileError("Invalid parameter: lens is NULL", -1);
+        return HS_COMPILER_ERROR;
+    }
 
     if (!checkMode(mode, comp_error)) {
         *db = nullptr;
@@ -743,6 +765,10 @@ hs_error_t hs_compile_multi_int(const char *const *expressions,
 
     target_t target_info =
         platform ? target_t(*platform) : get_current_target();
+    if (!validate_expression_pointers(expressions, elements, comp_error)) {
+        *db = nullptr;
+        return HS_COMPILER_ERROR;
+    }
     u32 count_2_4_byte_literals = 0;
     for (unsigned int i = 0; i < elements; i++) {
         try {
@@ -968,6 +994,10 @@ hs_compile_lit_multi_int(const char *const *expressions, const unsigned *flags,
         platform ? target_t(*platform) : get_current_target();
 
     try {
+        if (!validate_expression_pointers(expressions, elements, comp_error)) {
+            *db = nullptr;
+            return HS_COMPILER_ERROR;
+        }
         CompileContext cc(isStreaming, isVectored, target_info, g);
         NG ng(cc, elements, somPrecision);
 
@@ -1027,9 +1057,13 @@ hs_compile(const char *expression, unsigned flags, unsigned mode,
            const hs_platform_info_t *platform, hs_database_t **db,
            hs_compile_error_t **error) {
     if (expression == nullptr) {
-        *db = nullptr;
-        *error =
-            generateCompileError("Invalid parameter: expression is NULL", -1);
+        if (db) {
+            *db = nullptr;
+        }
+        if (error) {
+            *error = generateCompileError(
+                "Invalid parameter: expression is NULL", -1);
+        }
         return HS_COMPILER_ERROR;
     }
 
@@ -1045,9 +1079,13 @@ fat_hs_compile(const char *expression, unsigned flags, unsigned mode,
                const hs_platform_info_t *platform, fat_hs_database_t **db,
                hs_compile_error_t **error) {
     if (expression == nullptr) {
-        *db = nullptr;
-        *error =
-            generateCompileError("Invalid parameter: expression is NULL", -1);
+        if (db) {
+            *db = nullptr;
+        }
+        if (error) {
+            *error = generateCompileError(
+                "Invalid parameter: expression is NULL", -1);
+        }
         return HS_COMPILER_ERROR;
     }
 
@@ -1396,9 +1434,13 @@ hs_compile_lit(const char *expression, unsigned flags, const size_t len,
                unsigned mode, const hs_platform_info_t *platform,
                hs_database_t **db, hs_compile_error_t **error) {
     if (expression == nullptr) {
-        *db = nullptr;
-        *error =
-            generateCompileError("Invalid parameter: expression is NULL", -1);
+        if (db) {
+            *db = nullptr;
+        }
+        if (error) {
+            *error = generateCompileError(
+                "Invalid parameter: expression is NULL", -1);
+        }
         return HS_COMPILER_ERROR;
     }
 
@@ -1414,9 +1456,13 @@ fat_hs_compile_lit(const char *expression, unsigned flags, const size_t len,
                    unsigned mode, const hs_platform_info_t *platform,
                    fat_hs_database_t **db, hs_compile_error_t **error) {
     if (expression == nullptr) {
-        *db = nullptr;
-        *error =
-            generateCompileError("Invalid parameter: expression is NULL", -1);
+        if (db) {
+            *db = nullptr;
+        }
+        if (error) {
+            *error = generateCompileError(
+                "Invalid parameter: expression is NULL", -1);
+        }
         return HS_COMPILER_ERROR;
     }
 
