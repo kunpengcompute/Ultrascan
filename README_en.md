@@ -1,31 +1,36 @@
 # Ultrascan Introduction
 
-<!-- md-trans-meta sourceCommit=fd215461e79615cfea45605856a99c32a14a7e4b translatedAt=2026-08-27T01:43:08.264Z pushedAt=2026-09-09T07:42:24.657Z -->
+<!-- md-trans-meta sourceCommit=bce3c2d4de9f6dc6a52357475bf90ac773a74e24 translatedAt=2026-11-30T07:35:49.252Z pushedAt=2026-12-02T09:18:32.857Z nl=2 -->
 
 [Chinese](./README.md) | English
 
+This document introduces Ultrascan, a high-performance open-source regular expression matching library, covering its features, directory structure, and environment deployment method. By combining matching algorithms such as short-rule bypass and false-positive blocking with SIMD instructions, Ultrascan achieves high-performance regular expression matching. It also provides universal bytecode and feedback-driven optimization for regular expression matching. This document is intended for users who deploy regular expression matching in scenarios such as data distribution, intrusion prevention system (IPS), intrusion detection system (IDS), and firewall.
+
 ## Latest Updates
+
+[2026-12-30]: Released Ultrascan 5.9.0. Added filter logic check optimization in false-positive blocking and the Hao multi-pattern matching algorithm, with support for DOT/BEXT paths and universal bytecode runtime dispatch.
 
 [2026-09-30]: Released Ultrascan 5.8.0. Added the mcsheng algorithm performance optimization and feedback-driven optimization for regular expression matching. Optimized the Grey configuration method to support setting and resetting process-level Grey configuration through public APIs.
 
 [2026-06-30]: Renamed Hyperscan to Ultrascan, and released Ultrascan 5.7.0. Added the universal bytecode function to support cross-platform deployment of rule-set bytecode.
 
-[2026-03-30]: Released Hyperscan 2.6.0. Added the Hyperscan short-byte (2–4 bytes) rule matching algorithm based on the new Kunpeng 920 processor model.
+[2026-03-30]: Released Hyperscan 2.6.0. Added the Hyperscan short-byte (2–4 bytes) rule matching algorithm optimized based on the new Kunpeng 920 processor model.
 
 [2025-12-30]: Released Hyperscan KHSEL 2.5.3. Optimized the Hyperscan multi-pattern matching algorithm. Optimized the long string validation on the Rose interpreter backend. Added a configuration item for toggling the short-rule bypass algorithm.
 
 ## Project Introduction
 
-Ultrascan is a high-performance, open-source regular expression matching library. It supports most Perl Compatible Regular Expressions (PCRE) syntax and adds specific syntax and working modes to ensure its practicability in real network scenarios. Ultrascan provides efficient matching algorithms such as short-rule bypass and false-positive blocking for different application scenarios. It also uses SIMD instructions to implement high-performance matching of regular expressions, and provides universal bytecode and feedback-driven optimization for regular expression matching. Ultrascan is suited for scenarios such as data distribution, intrusion prevention system (IPS), intrusion detection system (IDS), and firewall. On the Kunpeng platform, Ultrascan has been reconstructed based on the NEON instruction set to adapt to the AArch64 architecture, and the algorithms have been optimized.
+Ultrascan is a high-performance, open-source regular expression matching library. It supports most Perl Compatible Regular Expressions (PCRE) syntax and adds specific syntax and working modes to ensure its practicability in real network scenarios. Ultrascan provides efficient matching algorithms such as short-rule bypass and false-positive blocking for different application scenarios. It also uses SIMD instructions to implement high-performance matching of regular expressions, and provides universal bytecode and feedback-driven optimization for regular expression matching. Ultrascan is suited for scenarios such as data distribution, IPS, IDS, and firewall. On the Kunpeng platform, Ultrascan has been reconstructed based on the NEON instruction set to adapt to the AArch64 architecture, and the algorithms have been optimized.
 
 ## Feature Description
 
-|Feature|Description
+|Feature|Description|
 |--|--|
 | Short-rule bypass technology | The short-rule bypass technology includes algorithms for single-byte and 2-to-4-byte rules. It separates short rules that cause performance bottlenecks from common rules and uses the bypass algorithm to eliminate redundant operations, thereby significantly improving the overall matching performance. |
 | False-positive blocking technology | The false-positive blocking technology reduces a large number of unnecessary interpreter calls, significantly improving the matching performance of Ultrascan.  |
+| Hao multi-pattern matching algorithm | This algorithm targets the AArch64 platform and accelerates literal matching through hash bitmap filtering and SVE parallel verification. It provides two paths, DOT and BEXT, and supports retaining the FDR fallback in universal bytecode. This feature is disabled by default and can be enabled through the Grey parameter `allowHao:1`. For details, see [User Guide](./docs/en/user_guide.md#hao-multi-pattern-matching-algorithm). |
 | Universal bytecode technology | The universal bytecode technology can compile Ultrascan regular expressions into a format supported across platforms. This format allows rule-set bytecode to run on both x86 and Kunpeng computing platforms without the need for recompilation. |
-| Feedback-driven optimization for regular expression matching | This technology collects feedback on inefficient fragments based on real scanning corpora, and uses the feedback to recompile the rule database, forming an optimization closed loop oriented to service workloads. |
+| Feedback-driven optimization for regular expression matching | This technology collects feedback on inefficient fragments based on real scanning corpora, and uses the feedback to recompile the rule database, forming a closed optimization loop oriented to service workloads. |
 
 ## Directory Structure
 
@@ -50,14 +55,14 @@ Ultrascan is a high-performance, open-source regular expression matching library
 ├── examples                                                   # Example code directory
 │   ├── CMakeLists.txt                                        # Example code build configuration
 │   ├── README.md                                             # Example code description document
-│   ├── simplegrep.c                                          # Example grep implementation
+│   ├── simplegrep.c                                          # Simple grep implementation example
 │   ├── pcapscan.cc                                           # Network packet scanning example
 │   └── patbench.cc                                           # Pattern matching performance test example
 ├── include                                                    # Public header file directory
 │   └── boost-patched/                                        # Boost library patch version
 ├── src                                                        # Core source code directory
 │   ├── compiler/                                             # Compiler module, which compiles regular expressions into internal representations
-│   ├── fdr/                                                  # FDR engine
+│   ├── fdr/                                                  # FDR, Hao engine
 │   ├── hwlm/                                                 # HWLM engine
 │   ├── kunpeng-enhanced/                                     # Kunpeng platform enhancement implementation, including the Lily engine
 │   ├── nfa/                                                  # NFA engine
@@ -118,7 +123,7 @@ For a data record to be matched with 2-to-4-byte rules by the Lily engine, the t
 
 Feedback-driven optimization for regular expression matching currently supports only AArch64 and is disabled by default. It must be explicitly enabled at build time by setting `-DHS_ENABLE_FP_FEEDBACK=ON`.
 
-For AArch64 targets, the instruction set baseline can be selected via `HS_ARM_MARCH` (the CMake target processor must be `aarch64` or `AARCH64`): By default, `AUTO` uses `-march=native -mtune=native` for native builds, and falls back to `PORTABLE` during cross-compilation or when the compiler does not support this flag combination; `PORTABLE` always uses `-march=armv8-a+crc` and can only be deployed on machines that support Armv8-A and the CRC32 extensions, making it suitable for distribution across machines that meet this baseline and for performance comparison; an explicit architecture value (such as `armv8.2-a+crc+sve` or `armv9-a+sve2`) can also be passed. The outputs built with `AUTO`, `native`, or explicit architecture values can only be deployed on machines that support all of their instruction set extensions. For details, see [Installation Guide](./docs/en/installation_guide.md).
+The AArch64 common code is fixed to the `-march=armv8-a+crc` baseline, and the default value of `HS_ARM_MARCH` is `PORTABLE`. The DOT/BEXT kernels are built separately based on the toolchain detection results. The Hao runtime requires an SVE vector length of at least 256 bits: DOT requires SVE, and BEXT additionally requires SVE2 and SVE2 BitPerm. Universal bytecode carries only the Hao variants that are supported by the compilation host and were successfully built, and the runtime selects them in the fallback order of BEXT, DOT, and FDR. Hao is not enabled for the x86 part. For details, see [Installation Guide](./docs/en/installation_guide.md) and [User Guide](./docs/en/user_guide.md#hao-multi-pattern-matching-algorithm).
 
 ## Environment Deployment
 
@@ -126,7 +131,7 @@ For details about the environment dependencies, installation methods, and compil
 
 ## Quick Start
 
-For details about how to quickly get started with the universal bytecode tool, the performance benchmark tool, and feedback-driven optimization tool for regular expression matching, see [Quick Start](./docs/en/quick_start.md).
+This section describes how to quickly get started with the universal bytecode tool, the performance benchmark tool, Hao algorithm verification, and the feedback-driven optimization tool for regular expression matching. For details, see [Quick Start](./docs/en/quick_start.md).
 
 ## Documents
 

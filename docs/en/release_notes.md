@@ -1,51 +1,74 @@
-# Release Notes<a name="EN-US_TOPIC_0000002518419160"></a>
+# Release Notes
 
-<!-- md-trans-meta sourceCommit=fd215461e79615cfea45605856a99c32a14a7e4b translatedAt=2026-08-27T01:40:30.570Z pushedAt=2026-09-08T08:41:20.747Z -->
+<!-- md-trans-meta sourceCommit=bce3c2d4de9f6dc6a52357475bf90ac773a74e24 translatedAt=2026-11-30T07:31:51.418Z pushedAt=2026-12-02T08:36:08.630Z nl=2 -->
 
-## Change History<a name="EN-US_TOPIC_0000002549904611"></a>
+## Change History
 
 |Date|Description|
 |--|--|
-|2026-09-30|Released Ultrascan V5.8.0. Added mcsheng algorithm performance optimization and feedback-driven optimization for regular expression matching.|
+|2026-12-30|This is the fourth official release. Added filter logic check optimization in false-positive blocking and the Hao multi-pattern matching algorithm feature, based on the Kunpeng computing platform.|
+|2026-09-30|This is the third official release. Added mcsheng algorithm optimization, feedback-driven optimization for regular expression matching, and Grey configuration optimization, based on the Kunpeng computing platform.|
 |2026-06-30|This is the second official release. Added the universal bytecode function based on the new Kunpeng 920 processor model.|
 |2026-03-30|This is the first official release. Optimized the Ultrascan short-byte (2–4 bytes) rule matching algorithm based on the new Kunpeng 920 processor model, and added the `KHSEL_BuildLilyForTeddy` and `KHSEL_LilyForTeddyRunExec` algorithms.|
 
-## Version Mapping<a name="EN-US_TOPIC_0000002518405392"></a>
+## Version Mapping
 
-### Product Version Information<a name="EN-US_TOPIC_0000002518405384"></a>
+### Product Version Information
 
-<a name="table62675726"></a>
-<table><tbody><tr id="row41561572"><th class="firstcol" valign="top" width="42.17%" id="mcps1.1.3.1.1"><p id="p11044137"><a name="p11044137"></a><a name="p11044137"></a>Product Name</p></th>
-<td class="cellrowborder" valign="top" width="57.830000000000005%" headers="mcps1.1.3.1.1 "><p id="p1597721693713"><a name="p1597721693713"></a><a name="p1597721693713"></a>Kunpeng BoostKit</p></td>
-</tr>
-<tr id="row24726251"><th class="firstcol" valign="top" width="42.17%" id="mcps1.1.3.2.1"><p id="p56669300"><a name="p56669300"></a><a name="p56669300"></a>Product Version</p></th>
-<td class="cellrowborder" valign="top" width="57.830000000000005%" headers="mcps1.1.3.2.1 "><p id="p11923034"><a name="p11923034"></a><a name="p11923034"></a><span id="text152431189308"><a name="text152431189308"></a><a name="text152431189308"></a>26.2.RC1</span></p></td>
-</tr>
-<tr id="row1930811171892"><th class="firstcol" valign="top" width="42.17%" id="mcps1.1.3.3.1"><p id="p2030912172097"><a name="p2030912172097"></a><a name="p2030912172097"></a>Software Name</p></th>
-<td class="cellrowborder" valign="top" width="57.830000000000005%" headers="mcps1.1.3.3.1 "><p id="p1730912179911"><a name="p1730912179911"></a><a name="p1730912179911"></a>Ultrascan</p></td>
-</tr>
-<tr id="row5497143514612"><th class="firstcol" valign="top" width="42.17%" id="mcps1.1.3.4.1"><p id="p162251517551"><a name="p162251517551"></a><a name="p162251517551"></a>Software Version</p></th>
-<td class="cellrowborder" valign="top" width="57.830000000000005%" headers="mcps1.1.3.4.1 "><p id="p6225131165519"><a name="p6225131165519"></a><a name="p6225131165519"></a>5.8.0</p></td>
-</tr>
-</tbody>
-</table>
+|Item|Description|
+|--|--|
+|Product Name|Kunpeng BoostKit|
+|Product Version|26.3.0|
+|Software Name|Ultrascan|
+|Software Version|5.9.0|
 
-### OS, CPU, and Compiler<a name="EN-US_TOPIC_0000002518245458"></a>
+### OS, Compiler, and CPU
 
 |OS|CPU|Compiler|
 |--|--|--|
 |openEuler 22.03 LTS SP4|New Kunpeng 920 processor model|GCC 10.3.1|
 |openEuler 24.03 LTS SP3|New Kunpeng 920 processor model|GCC 12.3.1|
 
-### Virus Scan Results<a name="EN-US_TOPIC_0000002549885239"></a>
+### Virus Scan Results
 
 This feature is released in the form of source code and does not involve software packages. Therefore, virus scanning is not required.
+
+## V5.9.0
+
+### Change Description
+
+This version adds filter logic check optimization in false-positive blocking and the Hao multi-pattern matching algorithm, and supports DOT/BEXT paths and universal bytecode runtime dispatch.
+
+#### New Features
+
+|Feature|Description|
+|--|--|
+|Filter logic check optimization in false-positive blocking|Added filter logic check optimization in false-positive blocking based on the new Kunpeng 920 processor model.|
+|Hao multi-pattern matching algorithm|Added the AArch64 DOT/BEXT matching path, BEXT bit selection and automatic key width tuning, L2 bucket reuse, and diagnostic statistics. Hao is disabled by default. The Grey parameter `allowHao:1` can be set to allow the compiler to select Hao. The AArch64 part retains FDR fallback and Hao variants that are supported by the compilation host and were successfully built, and execution is dispatched in the order of BEXT, DOT, and FDR at runtime; the common code uses the Armv8-A+CRC baseline, and optional kernels are built separately.|
+
+#### Modified Features
+
+None
+
+#### Removed Features
+
+None
+
+### Resolved Issues
+
+None
+
+### Known Issues
+
+None
 
 ## V5.8.0
 
 ### Change Description
 
-**New Features**
+This version adds mcsheng algorithm optimization, feedback-driven optimization for regular expression matching, and Grey configuration optimization.
+
+#### New Features
 
 | Feature | Description                                     |
 |--|------------------------------------------|
@@ -53,150 +76,175 @@ This feature is released in the form of source code and does not involve softwar
 | Feedback-driven optimization for regular expression matching | Added a closed-loop process spanning runtime collection, feedback generation, and feedback-based compilation on the AArch64 platform, which is disabled by default and must be explicitly enabled at build time. |
 | Grey configuration optimization | Optimized the Grey configuration method to support setting and resetting process-level Grey configuration through public APIs. |
 
+#### Modified Features
+
+None
+
+#### Removed Features
+
+None
+
+### Resolved Issues
+
+None
+
+### Known Issues
+
+None
+
 ## V5.7.0
 
 ### Change Description
 
-**New Features**
+This version adds the universal bytecode function, which allows rule-set bytecode to be deployed on x86 and Kunpeng computing platforms. The original Hyperscan is officially renamed Ultrascan, and Ultrascan 5.7.0 is released.
+
+#### New Features
 
 |Feature| Description                                     |
 |--|------------------------------------------|
-|Universal bytecode feature| New function based on the new Kunpeng 920 processor model.  |
+|Universal bytecode feature| Added the universal bytecode feature based on the new Kunpeng 920 processor model.  |
+
+#### Modified Features
+
+None
+
+#### Removed Features
+
+None
+
+### Resolved Issues
+
+None
+
+### Known Issues
+
+None
 
 ## V2.6.0
 
 ### Change Description
 
-**New Features**
+This version optimizes the Hyperscan short-byte (2–4 bytes) rule matching algorithm.
+
+#### New Features
 
 |Feature| Description                                     |
 |--|------------------------------------------|
-|Short-rule bypass technology| Optimized the Ultrascan short-byte (2–4 bytes) rule matching algorithm based on the new Kunpeng 920 processor model.  |
+|Short-rule bypass technology|Optimized the Hyperscan short-byte (2–4 bytes) rule matching algorithm based on the new Kunpeng 920 processor model.|
 
-## V2.5.3<a name="ZH-CN_TOPIC_0000002518245468"></a>
-
-### Change Description<a name="EN-US_TOPIC_0000002549765235"></a>
-
-**New Features<a name="section7266645154314"></a>**
+#### Modified Features
 
 None
 
-**Modified Features<a name="section16177195184414"></a>**
+#### Removed Features
+
+None
+
+### Resolved Issues
+
+None
+
+### Known Issues
+
+None
+
+## V2.5.3
+
+### Change Description
+
+This version optimizes the Hyperscan multi-pattern matching algorithm and the long string validation on the Rose interpreter backend, and adds a short-rule bypass algorithm switch.
+
+#### New Features
+
+None
+
+#### Modified Features
 
 |Feature|Description|
 |--|--|
-|KHSEL|Optimized the Ultrascan multi-pattern matching algorithm. Optimized the long string validation on the Rose interpreter backend. Added a configuration item for toggling the short-rule bypass algorithm.|
+|KHSEL|Optimized the Hyperscan multi-pattern matching algorithm. Optimized the long string validation on the Rose interpreter backend. Added a configuration item for toggling the short-rule bypass algorithm.|
 
-**Deleted Features<a name="section17862111013445"></a>**
-
-None
-
-### Resolved Issues<a name="EN-US_TOPIC_0000002518405386"></a>
+#### Removed Features
 
 None
 
-### Known Issues<a name="EN-US_TOPIC_0000002518245472"></a>
+### Resolved Issues
 
 None
 
-## V2.5.1<a name="ZH-CN_TOPIC_0000002518405390"></a>
+### Known Issues
 
-### Change Description<a name="EN-US_TOPIC_0000002549765229"></a>
+None
 
-**New Features<a name="section11862975"></a>**
+## V2.5.1
+
+### Change Description
+
+This version provides algorithm optimization for Flink's replaceAll function in C language, and optimizes the Hyperscan short-byte rule matching algorithm.
+
+#### New Features
 
 |Feature|Description|
 |--|--|
-|KHSEL|Optimized Flink's replaceAll function in C, improving the performance by two times compared to the replaceAll function implemented in Java. Optimized the Ultrascan short-byte rule matching algorithm based on the new Kunpeng 920 processor model, improving the performance by 20%.|
+|KHSEL|Optimized Flink's replaceAll function in C language, improving the performance by two times compared to the replaceAll function implemented in Java. Optimized the Hyperscan short-byte rule matching algorithm based on the new Kunpeng 920 processor model, achieving 20% higher performance.|
 
-**Modified Features<a name="section16450949161512"></a>**
-
-None
-
-**Deleted Features<a name="section9218125814159"></a>**
+#### Modified Features
 
 None
 
-### Resolved Issues<a name="EN-US_TOPIC_0000002549765223"></a>
+#### Removed Features
 
 None
 
-### Known Issues<a name="EN-US_TOPIC_0000002549885237"></a>
+### Resolved Issues
 
 None
 
-## V2.4.0<a name="ZH-CN_TOPIC_0000002549885233"></a>
+### Known Issues
 
-### Change Description<a name="EN-US_TOPIC_0000002549765225"></a>
+None
 
-**New Features<a name="section11862975"></a>**
+## V2.4.0
+
+### Change Description
+
+This version adds algorithm optimization based on the open-source Hyperscan.
+
+#### New Features
 
 |Feature|Description|
 |--|--|
-|KHSEL|Added algorithm optimization based on the open-source Ultrascan.|
+|KHSEL|Added algorithm optimization based on the open-source Hyperscan.|
 
-**Modified Features<a name="section16450949161512"></a>**
-
-None
-
-**Deleted Features<a name="section9218125814159"></a>**
+#### Modified Features
 
 None
 
-### Resolved Issues<a name="EN-US_TOPIC_0000002518245460"></a>
+#### Removed Features
 
 None
 
-### Known Issues<a name="EN-US_TOPIC_0000002518245464"></a>
+### Resolved Issues
 
 None
 
-## Related Documentation<a name="EN-US_TOPIC_0000002547130797"></a>
+### Known Issues
 
-### Documentation<a name="EN-US_TOPIC_0000002547210821"></a>
+None
 
-<table>
-  <thead>
-    <tr>
-      <th style="text-align: left;">Document</th>
-      <th style="text-align: left;">Description</th>
-      <th style="text-align: left;">Delivery Mode</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style="text-align: left;">Release Notes</td>
-      <td style="text-align: left;">Provides the version release information about Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-    <tr>
-      <td style="text-align: left;">Quick Start</td>
-      <td style="text-align: left;">Provides a quick start tutorial to help users quickly understand and use Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-    <tr>
-      <td style="text-align: left;">Installation Guide</td>
-      <td style="text-align: left;">Provides guidance on how to install and deploy Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-    <tr>
-      <td style="text-align: left;">User Guide</td>
-      <td style="text-align: left;">Provides guidance on how to use Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-    <tr>
-      <td style="text-align: left;">Developer Guide</td>
-      <td style="text-align: left;">Provides guidance on how to develop Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-    <tr>
-      <td style="text-align: left;">API Reference</td>
-      <td style="text-align: left;">Describes newly added public APIs of Ultrascan.</td>
-      <td style="text-align: left;">Open-source repository</td>
-    </tr>
-  </tbody>
-</table>
+## Related Documentation
 
-### Obtaining Documentation<a name="EN-US_TOPIC_0000002547210757"></a>
+### Documentation
+
+|Document|Description|Delivery Method|
+|--|--|--|
+|Release Notes|Provides the version release information about Ultrascan.|Open-source repository|
+|Quick Start|Provides a quick-start tutorial to help users quickly understand and use Ultrascan.|Open-source repository|
+|Installation Guide|Provides guidance on how to install and deploy Ultrascan.|Open-source repository|
+|User Guide|Provides guidance on how to use Ultrascan.|Open-source repository|
+|Developer Guide|Provides guidance on how to develop Ultrascan.|Open-source repository|
+|API Reference|Describes newly added public APIs of Ultrascan.|Open-source repository|
+
+### Obtaining Documentation
 
 Visit the [open-source repository](https://gitcode.com/boostkit/Ultrascan/tree/master) to view or download required documents.
