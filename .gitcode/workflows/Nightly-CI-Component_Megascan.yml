@@ -30,7 +30,7 @@ stages:
         secrets:
           PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
           PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
-          TEST_ARM_USER: ${{ secrets.TEST_ARM_USER }}
-          TEST_ARM_PWD: ${{ secrets.TEST_ARM_PWD }}
-          TEST_ARM_IP: ${{ secrets.TEST_ARM_IP }}
-          TEST_ARM_PORT: ${{ secrets.TEST_ARM_PORT }}
+          TEST_ACCLIB_ARM_USER: ${{ secrets.TEST_ACCLIB_ARM_USER }}
+          TEST_ACCLIB_ARM_PWD: ${{ secrets.TEST_ACCLIB_ARM_PWD }}
+          TEST_ACCLIB_ARM_IP: ${{ secrets.TEST_ACCLIB_ARM_IP }}
+          TEST_ACCLIB_ARM_PORT: ${{ secrets.TEST_ACCLIB_ARM_PORT }}
