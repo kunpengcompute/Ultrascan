@@ -1,0 +1,18 @@
+name: Nightly Build Job
+
+on: 
+  workflow_call:
+
+jobs:
+  JOB_Compile:
+    name: Compile
+    select: selected_by_default
+    runs-on: [ ubuntu-latest, arm64, small ] # 2U8G
+    steps:
+      - name: checkout
+        uses: checkout
+        with:
+          fetch-depth: 1
+      - name: build
+        run: |
+          echo 'hello'

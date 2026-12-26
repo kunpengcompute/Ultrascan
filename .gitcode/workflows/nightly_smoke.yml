@@ -1,0 +1,48 @@
+name: Nightly Smoke
+
+on:
+  workflow_call:
+    secrets:
+      PR_LABEL_USER:
+        required: true
+      PR_LABEL_TOKEN:
+        required: true
+      TEST_ARM_USER:
+        required: true
+      TEST_ARM_PWD:
+        required: true
+      TEST_ARM_IP:
+        required: true
+      TEST_ARM_PORT:
+        required: true
+
+jobs:
+  UT:
+    name: test
+    select: selected_by_default
+    runs-on: [ self-hosted, os=euler, arch=arm64, type=test ]
+    steps:
+      - name: run pytest
+        id: meta
+        env:
+          PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
+          PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
+          TEST_ARM_USER: ${{ secrets.TEST_ARM_USER }}
+          TEST_ARM_PWD: ${{ secrets.TEST_ARM_PWD }}
+          TEST_ARM_IP: ${{ secrets.TEST_ARM_IP }}
+          TEST_ARM_PORT: ${{ secrets.TEST_ARM_PORT }}
+        run: |
+          set -euo pipefail
+          export LANG=C.UTF-8 PYTHONUTF8=1
+
+          cd /home/Kunpeng_Boostkit_Automation_test_wangyong
+          export PYTHONPATH=/home/Kunpeng_Boostkit_Automation_test_wangyong
+
+          python3 -m pytest tests/kunpeng_DPI/Megascan/function --collect-only
+
+          json_str=$(python3 -c 'import json,os; print(json.dumps({ \
+            "server": {"ip": os.environ["TEST_ARM_IP"]}, \
+            "client": {"ip": os.environ["TEST_ARM_IP"], "password": os.environ["TEST_ARM_PWD"], "ssh_port": os.environ["TEST_ARM_PORT"]}, \
+            "parameter": {"gitcode": {"username": os.environ["PR_LABEL_USER"], "token": os.environ["PR_LABEL_TOKEN"]}}}))')
+          
+          python3 -m pytest -vvv -s --showlocals --tb=long tests/kunpeng_DPI/Megascan/function --json_str="${json_str}" --junitxml=test_result.xml --upload-results
