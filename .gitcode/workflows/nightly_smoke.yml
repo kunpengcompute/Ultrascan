@@ -20,7 +20,7 @@ jobs:
   UT:
     name: test
     select: selected_by_default
-    runs-on: [ self-hosted, os=euler, arch=arm64, type=test ]
+    runs-on: [ self-hosted, os=euler, acclib, arch=arm64, type=test ]
     steps:
       - name: run pytest
         id: meta
