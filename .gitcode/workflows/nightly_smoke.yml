@@ -20,8 +20,13 @@ jobs:
   UT:
     name: test
     select: selected_by_default
-    runs-on: [ self-hosted, os=euler, acclib, arch=arm64, type=test ]
+    permissions:
+      repository: read
+      id-token: write
+    runs-on: [ self-hosted, os=euler, arch=arm64, dpi, type=test ]
     steps:
+      - name: checkout
+        uses: checkout
       - name: run pytest
         id: meta
         env:
@@ -41,8 +46,20 @@ jobs:
           python3 -m pytest tests/kunpeng_DPI/Megascan/function --collect-only
 
           json_str=$(python3 -c 'import json,os; print(json.dumps({ \
-            "server": {"ip": os.environ["TEST_ACCLIB_ARM_IP"]}, \
-            "client": {"ip": os.environ["TEST_ACCLIB_ARM_IP"], "password": os.environ["TEST_ACCLIB_ARM_PWD"], "ssh_port": os.environ["TEST_ACCLIB_ARM_PORT"]}, \
-            "parameter": {"gitcode": {"username": os.environ["PR_LABEL_USER"], "token": os.environ["PR_LABEL_TOKEN"]}}}))')
+            "server": os.environ["TEST_ACCLIB_ARM_IP"], \
+            "client": os.environ["TEST_ACCLIB_ARM_IP"], \
+            "password": os.environ["TEST_ACCLIB_ARM_PWD"], \
+            "ssh_port": os.environ["TEST_ACCLIB_ARM_PORT"]}))')
           
-          python3 -m pytest -vvv -s --showlocals --tb=long tests/kunpeng_DPI/Megascan/function --json_str="${json_str}" --junitxml=test_result.xml --upload-results
+          REPORT_DIR="${ATOMGIT_WORKSPACE}/ci_reports"
+          mkdir -p "${REPORT_DIR}"
+
+          python3 -m pytest -vvv -s --showlocals --tb=long tests/kunpeng_DPI/Megascan/function \
+          --json_str="${json_str}" \
+          --junitxml="${REPORT_DIR}/test_result.xml" \
+          # --upload-results
+      - name: upload report
+        if: ${{ always() }}
+        uses: openlibing/test-action/upload-reports@v1.0.16
+        with:
+          files: ci_reports/test_result.xml
