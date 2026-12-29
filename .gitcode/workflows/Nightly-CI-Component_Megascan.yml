@@ -33,4 +33,3 @@ stages:
           TEST_ACCLIB_ARM_USER: ${{ secrets.TEST_ACCLIB_ARM_USER }}
           TEST_ACCLIB_ARM_PWD: ${{ secrets.TEST_ACCLIB_ARM_PWD }}
           TEST_ACCLIB_ARM_IP: ${{ secrets.TEST_ACCLIB_ARM_IP }}
-          TEST_ACCLIB_ARM_PORT: ${{ secrets.TEST_ACCLIB_ARM_PORT }}

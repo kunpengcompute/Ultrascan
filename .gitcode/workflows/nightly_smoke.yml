@@ -13,8 +13,6 @@ on:
         required: true
       TEST_ACCLIB_ARM_IP:
         required: true
-      TEST_ACCLIB_ARM_PORT:
-        required: true
 
 jobs:
   UT:
@@ -35,7 +33,6 @@ jobs:
           TEST_ACCLIB_ARM_USER: ${{ secrets.TEST_ACCLIB_ARM_USER }}
           TEST_ACCLIB_ARM_PWD: ${{ secrets.TEST_ACCLIB_ARM_PWD }}
           TEST_ACCLIB_ARM_IP: ${{ secrets.TEST_ACCLIB_ARM_IP }}
-          TEST_ACCLIB_ARM_PORT: ${{ secrets.TEST_ACCLIB_ARM_PORT }}
         run: |
           set -euo pipefail
           export LANG=C.UTF-8 PYTHONUTF8=1
@@ -49,7 +46,7 @@ jobs:
             "server": os.environ["TEST_ACCLIB_ARM_IP"], \
             "client": os.environ["TEST_ACCLIB_ARM_IP"], \
             "password": os.environ["TEST_ACCLIB_ARM_PWD"], \
-            "ssh_port": os.environ["TEST_ACCLIB_ARM_PORT"]}))')
+            "ssh_port": 22222}))')
           
           REPORT_DIR="${ATOMGIT_WORKSPACE}/ci_reports"
           mkdir -p "${REPORT_DIR}"
