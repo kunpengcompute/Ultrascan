@@ -3,8 +3,7 @@ name: Nightly-CI-Component_Ultrascan
 on:
   workflow_dispatch: # 手动执行
   schedule:
-    # 每天北京时间 05:00 触发（cron 按北京时间设置）
-    - cron: '0 5 * * *'
+    - cron: '30 4 * * *'
 
 concurrency:
   enable: true
