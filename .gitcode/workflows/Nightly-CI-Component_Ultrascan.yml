@@ -30,6 +30,5 @@ stages:
         secrets:
           PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
           PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
-          TEST_DPI_ARM_USER: ${{ secrets.TEST_DPI_ARM_USER }}
           TEST_DPI_ARM_PWD: ${{ secrets.TEST_DPI_ARM_PWD }}
           TEST_DPI_ARM_IP: ${{ secrets.TEST_DPI_ARM_IP }}

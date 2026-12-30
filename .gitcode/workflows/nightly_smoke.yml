@@ -7,8 +7,6 @@ on:
         required: true
       PR_LABEL_TOKEN:
         required: true
-      TEST_DPI_ARM_USER:
-        required: true
       TEST_DPI_ARM_PWD:
         required: true
       TEST_DPI_ARM_IP:
@@ -18,6 +16,8 @@ jobs:
   UT:
     name: test
     select: selected_by_default
+    env:
+      TEST_DPI_ARM_PORT: ${{ vars.TEST_DPI_ARM_PORT }}
     permissions:
       repository: read
       id-token: write
@@ -30,7 +30,6 @@ jobs:
         env:
           PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
           PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
-          TEST_DPI_ARM_USER: ${{ secrets.TEST_DPI_ARM_USER }}
           TEST_DPI_ARM_PWD: ${{ secrets.TEST_DPI_ARM_PWD }}
           TEST_DPI_ARM_IP: ${{ secrets.TEST_DPI_ARM_IP }}
         run: |
@@ -46,7 +45,7 @@ jobs:
             "server": os.environ["TEST_DPI_ARM_IP"], \
             "client": os.environ["TEST_DPI_ARM_IP"], \
             "password": os.environ["TEST_DPI_ARM_PWD"], \
-            "ssh_port": 22222}))')
+            "ssh_port": int(os.environ["TEST_DPI_ARM_PORT"])}))')
           
           REPORT_DIR="${ATOMGIT_WORKSPACE}/ci_reports"
           mkdir -p "${REPORT_DIR}"
