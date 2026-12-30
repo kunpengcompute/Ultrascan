@@ -3,7 +3,7 @@ name: Nightly-CI-Component_Ultrascan
 on:
   workflow_dispatch: # 手动执行
   schedule:
-    - cron: '30 4 * * *'
+    - cron: '30 5 * * *'
 
 concurrency:
   enable: true
