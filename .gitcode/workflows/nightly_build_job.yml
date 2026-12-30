@@ -7,7 +7,7 @@ jobs:
   JOB_Compile:
     name: Compile
     select: selected_by_default
-    runs-on: [ ubuntu-latest, arm64, small ] # 2U8G
+    runs-on: [ self-hosted, os=euler, arch=arm64, type=version, flavor=small ]
     steps:
       - name: checkout
         uses: checkout
