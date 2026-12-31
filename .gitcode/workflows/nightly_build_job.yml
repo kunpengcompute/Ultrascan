@@ -1,0 +1,18 @@
+name: Nightly Build Job
+
+on: 
+  workflow_call:
+
+jobs:
+  JOB_Compile:
+    name: Compile
+    select: selected_by_default
+    runs-on: [ self-hosted, os=euler, arch=arm64, type=version, flavor=small ]
+    steps:
+      - name: checkout
+        uses: checkout
+        with:
+          fetch-depth: 1
+      - name: build
+        run: |
+          echo 'hello'

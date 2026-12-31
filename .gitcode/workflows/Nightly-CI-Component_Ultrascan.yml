@@ -1,0 +1,34 @@
+name: Nightly-CI-Component_Ultrascan
+
+on:
+  workflow_dispatch: # 手动执行
+  schedule:
+    - cron: '30 5 * * *'
+
+concurrency:
+  enable: true
+  max: 1
+  exceed-action: QUEUE
+
+stages:
+  # 构建
+  stage_build:
+    name: Build
+    select: selected_by_default
+    jobs:
+      Build:
+        name: Build
+        uses: .gitcode/workflows/nightly_build_job.yml
+  # 测试
+  stage_test:
+    name: Test
+    select: selected_by_default
+    jobs:
+      test:
+        name: test
+        uses: .gitcode/workflows/nightly_smoke.yml
+        secrets:
+          PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
+          PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
+          TEST_DPI_ARM_PWD: ${{ secrets.TEST_DPI_ARM_PWD }}
+          TEST_DPI_ARM_IP: ${{ secrets.TEST_DPI_ARM_IP }}

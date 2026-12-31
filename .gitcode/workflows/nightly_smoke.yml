@@ -1,0 +1,60 @@
+name: Nightly Smoke
+
+on:
+  workflow_call:
+    secrets:
+      PR_LABEL_USER:
+        required: true
+      PR_LABEL_TOKEN:
+        required: true
+      TEST_DPI_ARM_PWD:
+        required: true
+      TEST_DPI_ARM_IP:
+        required: true
+
+jobs:
+  UT:
+    name: test
+    select: selected_by_default
+    env:
+      TEST_DPI_ARM_PORT: ${{ vars.TEST_DPI_ARM_PORT }}
+    permissions:
+      repository: read
+      id-token: write
+    runs-on: [ self-hosted, os=euler, arch=arm64, dpi, type=test ]
+    steps:
+      - name: checkout
+        uses: checkout
+      - name: run pytest
+        id: meta
+        env:
+          PR_LABEL_USER: ${{ secrets.PR_LABEL_USER }}
+          PR_LABEL_TOKEN: ${{ secrets.PR_LABEL_TOKEN }}
+          TEST_DPI_ARM_PWD: ${{ secrets.TEST_DPI_ARM_PWD }}
+          TEST_DPI_ARM_IP: ${{ secrets.TEST_DPI_ARM_IP }}
+        run: |
+          set -euo pipefail
+          export LANG=C.UTF-8 PYTHONUTF8=1
+
+          cd /home/Kunpeng_Boostkit_Automation_test_wangyong
+          export PYTHONPATH=/home/Kunpeng_Boostkit_Automation_test_wangyong
+
+          python3 -m pytest tests/kunpeng_DPI/Ultrascan/common/function/Ultrascan_common_function_0002_test.py --collect-only
+
+          json_str=$(python3 -c 'import json,os; print(json.dumps({ \
+            "server": os.environ["TEST_DPI_ARM_IP"], \
+            "client": os.environ["TEST_DPI_ARM_IP"], \
+            "password": os.environ["TEST_DPI_ARM_PWD"], \
+            "ssh_port": int(os.environ["TEST_DPI_ARM_PORT"])}))')
+          
+          REPORT_DIR="${ATOMGIT_WORKSPACE}/ci_reports"
+          mkdir -p "${REPORT_DIR}"
+
+          python3 -m pytest -vvv -s --showlocals --tb=long tests/kunpeng_DPI/Ultrascan/common/function/Ultrascan_common_function_0002_test.py \
+            --json_str="${json_str}" \
+            --junitxml="${REPORT_DIR}/test_result.xml"
+      - name: upload report
+        if: ${{ always() }}
+        uses: openlibing/test-action/upload-reports@v1.0.16
+        with:
+          files: ci_reports/test_result.xml
